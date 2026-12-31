@@ -55,3 +55,10 @@
 .credits dt{text-align:right;color:#e5d5c0}
 .credits dd{text-align:left;margin:0;white-space:nowrap}
 @media(max-height:490px){#detail:has(.credits){padding:1em}#detail:has(.credits) p,.credits,.credits div{margin:.4em auto}}
+
+#rotateHint{width:min(88vw,390px);text-align:center;color:#fff5de;background:linear-gradient(135deg,#172339,#070c17);padding:30px 20px;border:1px solid #b79970;font-size:15px}
+#rotateHint::backdrop{background:#050913f9}
+#rotateHint div{font:48px Georgia;color:#e4be84}
+#rotateHint h2{font-size:clamp(15px,4.3vw,19px);font-weight:500}
+#rotateHint p{color:#d0d4dd;line-height:1.85;font-size:14px}
+@media(pointer:coarse){body.run #pause{min-width:44px;min-height:44px}}

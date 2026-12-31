@@ -48,18 +48,18 @@ function settings(){
  panel('オプション',controls,[['戻る',back],...mode==='run'?[]:[['練習依頼',practice],['データ初期化',()=>ask('すべての記録と設定を消去しますか？',()=>{db=blank();save();home()},settings)]]],back)
  dlg.querySelectorAll('input').forEach((a,i)=>a.oninput=()=>{a.nextElementSibling.textContent=a.value+'%';db.vol[i]=a.value/100;volumes();save()})
 }
-function screen(m,html,css=''){
+function showScene(m,html,css=''){
  closePanel();engine.pause();main.style.background='';mode=m;document.body.className=m;$('theme').textContent=css;main.innerHTML=html;window.scrollTo(0,0);last=acc=0
  if(m!=='run')bgm(1)
 }
 function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
 function home(){
- screen('home',topHTML,topCSS);ctx=main.querySelector('canvas').getContext('2d')
- let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。</p>',[['戻る',closePanel]],closePanel)]
+ showScene('home',topHTML,topCSS);ctx=main.querySelector('canvas').getContext('2d')
+ let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.4</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function board(){
- screen('board',boardHTML,boardCSS)
+ showScene('board',boardHTML,boardCSS)
  let button=document.createElement('button');button.id='guideBtn'
  button.innerHTML='<img src="images/guide/reaper.png" alt=""><span><small>死神くん</small>練習依頼</span>'
  button.title='チュートリアルをもう一度見る';button.onclick=()=>{sfx(1);intro()}
@@ -74,7 +74,7 @@ function practice(){
  }]],board)
 }
 function begin(id){
- screen('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
+ showScene('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
  p=course(id);ctx=$('road').getContext('2d');required='';locked=false
  bgm(id===0?4:id===13?5:id<=4?2:id<=8?3:4);sfx(4);engine.currentTime=0;play(engine);sfx(5)
  $('pause').onclick=pause;let finger=null,c=$('road')
