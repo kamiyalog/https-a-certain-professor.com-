@@ -3,7 +3,7 @@ const dt=1/120, clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x))
 function course(id){
  let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:times[id]
  let p={id,T,endless,cat,practice,u:0,far:0,time:0,h:0,v:0,n:0,floor:0,safe:0,life:3,score:0,total:0,combo:0,max:0,immune:0,hit:0,flight:0,pitch:0,pulse:0,flash:0,items:[],next:0,plan:[],hints:[],route:'',end:0}
- p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):practice?400:cat?420+150*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):360+18*(id-1)
+ p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
  if(id>0)return buildRoute(p)
  function put(type,u,h=0,len=0,value=0){p.items.push({type,u,h,len,value});p.total+=value}
  function soul(u,h=0,v=100){put('soul',u,h,0,v)}
@@ -73,6 +73,10 @@ function act(p,dir){
  p.n++;p.v=880;p.floor=null;p.drop=0;sfx(6+p.n);voice(1+Math.floor(Math.random()*3))
  }else if(dir<0&&p.h>0){for(let o of p.items)if(o.type==="seal"&&o.h===p.floor&&o.u<=p.u&&o.u+o.len>=p.u&&!o.broken){o.broken=true;o.at=p.time;sfx(17)}p.drop=p.floor||0;p.floor=null;p.v=Math.min(-300,p.v);p.diving=true;sfx(9)}
 }
+function rainHeight(o,u){
+ const q=clamp((u-o.u+o.lead+.53)/.53)
+ return o.h+(710-o.h)*(1-q*q)
+}
 function tick(p){
  if(p.route){p.end+=dt;if(p.route==='配魂中')p.distance+=240*dt;return}
  p.time+=dt
@@ -80,7 +84,7 @@ function tick(p){
  p.hit-=dt
  if(p.hit<=0){
  if(!p.life){p.route='終了';return}
- Object.assign(p,{u:p.safe,h:0,v:0,n:0,drop:0,floor:0,immune:1.85,hit:0,diving:false,pitch:0})
+ Object.assign(p,{u:p.safe,h:0,v:0,n:0,drop:0,floor:0,immune:1.85,bridge:null,hit:0,diving:false,pitch:0})
  for(let o of p.items)if(o.u+o.len>=p.safe){if(o.type==='weak')o.timer=undefined;if(o.type==='seal')o.broken=false;if(o.type==='M')o.got=false}
  sfx(16);voice(6)
  }return}
@@ -93,10 +97,14 @@ function tick(p){
  if(o.u>p.u+1)break
  if(o.u+o.len<p.u-.6)continue
  let d=p.u-o.u
- if(['gap','thorn','air','fire','chains','slit'].includes(o.type)&&d>-.85&&d<o.len+.42)safe=false
+ if(['gap','thorn','air','rain','fire','chains','slit'].includes(o.type)&&d>-.85&&d<o.len+.42)safe=false
  if(o.type==='weak'&&o.timer!==undefined&&o.timer<.77){o.timer+=dt;if(o.timer>=.77)sfx(17)}
  if(d>=0&&d<=o.len){
- if(o.type==="gap")gap=true
+ if(o.type==="gap"){
+ gap=true
+ // A recovery crossing lasts to this pit's far edge, independently of damage immunity.
+ if(p.immune)p.bridge=o
+ }
  if((o.type==="deck"||o.type==="seal"&&!o.broken||o.type==="weak"&&!(o.timer>=.77))&&old>=o.h&&o.h>floor&&p.drop!==o.h){floor=o.h;weak=o.type==='weak'?o:null}
  }
  if(d*speed>=-42&&(d-o.len)*speed<=42){
@@ -105,6 +113,7 @@ function tick(p){
  }
  if(Math.abs(d)*speed<90)near.push(o)
  }
+ if(p.bridge&&(!gap||p.u>p.bridge.u+p.bridge.len))p.bridge=null
  if(p.flight){
  let left=p.flight-p.u
  p.h=Math.min(212,p.h+dt*360)
@@ -114,7 +123,7 @@ function tick(p){
  p.v-=2000*dt;p.h+=p.v*dt
  let roof=p.cat?465:150+clamp(((p.T-p.u)*speed-270)*.75,0,300)
  if(p.h>roof){p.h=roof;p.v=Math.min(0,p.v)}
- if(gap&&!floor&&!p.immune)floor=-Infinity
+ if(gap&&!floor&&!p.bridge)floor=-Infinity
  if(p.v<=0&&old>=floor&&p.h<=floor){
  if(p.floor===null)sfx(10)
  p.floor=p.h=floor;p.v=p.n=p.drop=0;p.diving=false
@@ -138,6 +147,7 @@ function tick(p){
  if([10,30,50,100].includes(p.combo))p.pulse=.3
  sound=Math.max(sound,o.value)
  }
+ if(o.type==='rain'&&Math.abs(dx)<60){let h=rainHeight(o,p.u);if(p.h<h+72&&p.h+98>h)damage=true}
  if((o.type==='thorn'||o.type==='air')&&Math.abs(dx)<59&&p.h<o.h+63&&p.h+98>o.h)damage=true
  }
  if(sound&&(!p.flight||!p.lastSound||p.time-p.lastSound>.12||sound>100)){sfx(sound===100?11:sound===500?12:13);p.lastSound=p.time}

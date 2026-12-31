@@ -125,14 +125,14 @@ function result(){
  let fresh=p.score>db.best;db.best=Math.max(p.score,db.best);save();sfx(fresh?23:22)
  panel('エンドレス配魂','<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db.best)+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post('SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0)],['タイトルへ',home]],home);return
  }
- let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],prior=old?.course===4?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
+ let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
  let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'
  if(p.practice){
  panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
  return
  }
- db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:4,previousScore:old?.course===4?old.previousScore:old?.score};save()
- score='<div class=caption>'+(!old?'初回配魂':old.course!==4?'新コース初回':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
+ db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:5,previousScore:old?.course===5?old.previousScore:old?.score};save()
+ score='<div class=caption>'+(!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
  if(p.cat){
  mode='ending';let art=new Image;art.className='endart';art.src='images/ending/'+['heaven','hell','together'][j]+'.png'
  if(j===2){play(engine);engine.volume=db.vol[1]*.52}else music.pause()
@@ -142,7 +142,7 @@ function result(){
  setTimeout(()=>{art.style.animation='none';art.style.transition='opacity 1.5s';art.style.opacity=0},3650)
  setTimeout(()=>{engine.pause();panel('END ― '+endings[j],score,[['X ポスト',()=>post(endings[j])],['掲示板へ',board]],board)},5350);return
  }
- board();sfx(old?.course===4&&fresh?23:22)
+ board();sfx(old?.course===5&&fresh?23:22)
  panel('','<div class="scene '+(j?'red':'')+'"><img src="images/characters/'+data[i][0]+'/'+(j?'hell':'heaven')+'.png"><article><div class=caption>配魂先　'+dest+'</div><h2>'+data[i][1]+'</h2><p>「'+data[i][7+j]+'」</p>'+score+'<p></p></article></div>',[['掲示板へ',closePanel]],closePanel,'result')
 }
 function paint(p){
@@ -185,6 +185,7 @@ function paint(p){
  for(let o of near){
  let x=X+(o.u-p.u)*s,y=610-o.h
  if(x>1390||x< -110)continue
+ if(o.type==='rain'){fallingIron(c,p,o,x,beam);continue}
  if(o.type==='M'&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')c.drawImage(beam,173,20,454,470,x-47,y-85,94,88)
  if(o.type==='air')c.drawImage(beam,900,36,464,460,x-45,y-80,90,90)
  if(o.type==='dash'&&!o.got)c.drawImage(dash,x-57,y-112,114,114)
@@ -296,6 +297,37 @@ function drawTrap(c,type,x,w,t){
  for(let edge of [0,w-6]){c.fillStyle='#e86863';c.fillRect(edge,a,6,b-a)}
  }
  points(-305,1);points(-134,-1)
+ }
+ c.restore()
+}
+// The warning, impact and hitbox share course time so pausing and retrying remain deterministic.
+function fallingIron(c,p,o,x,beam){
+ const before=o.u-p.u,landing=610-o.h
+ if(before>1.38||before<-.55)return
+ const left=before-o.lead,h=rainHeight(o,p.u),y=610-h-38
+ c.save();c.translate(x,0)
+ if(left>0){
+  let blink=.73+.22*Math.cos(before*26)
+  c.globalAlpha=blink
+  let g=c.createLinearGradient(0,90,0,landing)
+  g.addColorStop(0,'#ff324500');g.addColorStop(1,'#ff344553')
+  c.fillStyle=g;c.fillRect(-38,90,76,landing-90)
+  c.strokeStyle='#ff8e79';c.lineWidth=2;c.setLineDash([6,9])
+  for(let dx of [-38,38]){c.beginPath();c.moveTo(dx,104);c.lineTo(dx,landing);c.stroke()}
+  c.setLineDash([]);c.fillStyle='#ff3c37';c.shadowColor='#fa2415';c.shadowBlur=10
+  c.beginPath();c.ellipse(0,landing-4,46,6,0,0,Math.PI*2);c.fill()
+  c.strokeStyle='#ffe2ae';c.lineWidth=5
+  for(let i=0;i<2;i++){let u=landing-73+i*19+6*Math.cos(left*18);c.beginPath();c.moveTo(-16,u);c.lineTo(0,u+12);c.lineTo(16,u);c.stroke()}
+  c.globalAlpha=1
+ }
+ c.shadowColor='#ff281a';c.shadowBlur=15
+ if(left<.53){
+  if(left>0){let g=c.createLinearGradient(0,y-142,0,y);g.addColorStop(0,'#f4321200');g.addColorStop(1,'#ff4822bd');c.fillStyle=g;c.fillRect(-19,y-142,38,142)}
+  c.drawImage(beam,900,36,464,460,-45,y-45,90,90)
+  if(left<=0&&left>-.29){
+   let f=-left/.29;c.globalAlpha=1-f;c.fillStyle='#ffbe70'
+   for(let j=-6;j<=6;j++)c.fillRect(j*f*15,landing-4-(33+15*Math.sin(j*17))*4*f*(1-f),5,3)
+  }
  }
  c.restore()
 }
