@@ -47,3 +47,11 @@
  #detail.result .scene img{height:29dvh}
 }
 @media(prefers-reduced-motion:reduce){.receipt{animation:none}}
+.credits{margin:1.2em auto;letter-spacing:.09em}
+.credits div{display:flex;align-items:center;justify-content:center;gap:1em;color:#e5bb82;letter-spacing:.2em;font-size:.8em;margin:1.3em auto .55em}
+.credits div:before,.credits div:after{content:"";width:6em;height:1px;background:linear-gradient(90deg,transparent,#b19265)}
+.credits div:after{transform:scaleX(-1)}
+.credits dl{display:grid;grid-template-columns:1fr 1fr;margin:0;gap:.45em 2em}
+.credits dt{text-align:right;color:#e5d5c0}
+.credits dd{text-align:left;margin:0;white-space:nowrap}
+@media(max-height:490px){#detail:has(.credits){padding:1em}#detail:has(.credits) p,.credits,.credits div{margin:.4em auto}}
