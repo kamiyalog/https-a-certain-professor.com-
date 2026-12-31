@@ -1,9 +1,9 @@
 // Distances are expressed in seconds at the local cruising speed.
 const dt=1/120, clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x))
 function course(id){
- let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:cat?180:id<=4?60:id<=8?90:120
+ let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:times[id]
  let p={id,T,endless,cat,practice,u:0,far:0,time:0,h:0,v:0,n:0,floor:0,safe:0,life:3,score:0,total:0,combo:0,max:0,immune:0,hit:0,flight:0,pitch:0,pulse:0,flash:0,items:[],next:0,plan:[],hints:[],route:'',end:0}
- p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):cat?400+160*clamp(Math.min((p.u-12)/135,(p.T-p.u)/15)):id<=4?400:id<=8?480:560
+ p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):practice?400:cat?420+150*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):360+18*(id-1)
  if(id>0)return buildRoute(p)
  function put(type,u,h=0,len=0,value=0){p.items.push({type,u,h,len,value});p.total+=value}
  function soul(u,h=0,v=100){put('soul',u,h,0,v)}
@@ -81,23 +81,27 @@ function tick(p){
  if(p.hit<=0){
  if(!p.life){p.route='終了';return}
  Object.assign(p,{u:p.safe,h:0,v:0,n:0,drop:0,floor:0,immune:1.85,hit:0,diving:false,pitch:0})
- for(let o of p.items)if(o.u+o.len>=p.safe){if(o.type==='weak')o.timer=undefined;if(o.type==='seal')o.broken=false;if(features[o.type])o.got=false}
+ for(let o of p.items)if(o.u+o.len>=p.safe){if(o.type==='weak')o.timer=undefined;if(o.type==='seal')o.broken=false;if(o.type==='M')o.got=false}
  sfx(16);voice(6)
  }return}
  let speed=p.speed(),old=p.h,prev=p.u
  p.u+=dt*(p.flight?2:1);p.distance=(p.distance||0)+(p.u-prev)*speed
  p.far=Math.max(p.far,p.u);p.immune=Math.max(0,p.immune-dt);p.pulse-=dt;p.flash-=dt
  if(p.endless&&p.u>=p.next){p.items=p.items.filter(o=>o.u+o.len>p.u-6);p.extend();p.next=p.u+7}
- let floor=0,weak,gap=false,safe=true,near=[]
+ let floor=0,weak,gap=false,safe=true,near=[],barrier=false
  for(let o of p.items){
  if(o.u>p.u+1)break
  if(o.u+o.len<p.u-.6)continue
  let d=p.u-o.u
- if(['gap','thorn','air'].includes(o.type)&&d>-.85&&d<o.len+.42)safe=false
+ if(['gap','thorn','air','fire','chains','slit'].includes(o.type)&&d>-.85&&d<o.len+.42)safe=false
  if(o.type==='weak'&&o.timer!==undefined&&o.timer<.77){o.timer+=dt;if(o.timer>=.77)sfx(17)}
  if(d>=0&&d<=o.len){
  if(o.type==="gap")gap=true
- if((o.type==="deck"||o.type==="bridge"&&o.on||o.type==="seal"&&!o.broken||o.type==="weak"&&!(o.timer>=.77))&&old>=o.h&&o.h>floor&&p.drop!==o.h){floor=o.h;weak=o.type==='weak'?o:null}
+ if((o.type==="deck"||o.type==="seal"&&!o.broken||o.type==="weak"&&!(o.timer>=.77))&&old>=o.h&&o.h>floor&&p.drop!==o.h){floor=o.h;weak=o.type==='weak'?o:null}
+ }
+ if(d*speed>=-42&&(d-o.len)*speed<=42){
+ if(o.type==='chains'&&p.h+100>o.h||o.type==='fire'&&p.h<o.h||
+    o.type==='slit'&&(p.h<135||p.h>190))barrier=true
  }
  if(Math.abs(d)*speed<90)near.push(o)
  }
@@ -115,19 +119,16 @@ function tick(p){
  if(p.floor===null)sfx(10)
  p.floor=p.h=floor;p.v=p.n=p.drop=0;p.diving=false
  if(weak&&weak.timer===undefined)weak.timer=0
- if(!floor&&!gap&&(safe||p.immune>.4&&!near.some(o=>['thorn','air'].includes(o.type))))p.safe=p.u
+ if(!floor&&!gap&&(safe||p.immune>.4&&!barrier&&!near.some(o=>['thorn','air'].includes(o.type))))p.safe=p.u
  }else{p.floor=null;if(p.v<0&&!p.n)p.n=1}
  }
  p.pitch+=(clamp(-p.v*.00015,-.13,.12)-p.pitch)*.16
- let sound=0,damage=false
+ let sound=0,damage=barrier
  for(let o of near){
  let dx=(o.u-p.u)*speed
- if(features[o.type]&&!o.got&&Math.abs(dx)<45&&Math.abs(o.h-p.h)<87){
+ if(o.type==='M'&&!o.got&&Math.abs(dx)<45&&Math.abs(o.h-p.h)<87){
  o.got=true;sfx(12)
- if(o.type==='B')for(let b of p.items)if(b.type==='bridge'&&Math.abs(b.key-o.u)<.01)b.on=true
- if(o.type==='T')p.n=Math.min(p.n,1)
- if(o.type==='M')p.magnet=p.u+3.12
- if(o.type==='P')p.shield=true
+ p.magnet=p.u+3.12
  }
  if(o.type==='dash'&&!o.got&&Math.abs(dx)<50&&Math.abs(o.h-p.h)<90){
  o.got=true;p.flight=o.u+o.len;p.v=0;p.diving=false;p.floor=null;sfx(18)
@@ -140,7 +141,6 @@ function tick(p){
  if((o.type==='thorn'||o.type==='air')&&Math.abs(dx)<59&&p.h<o.h+63&&p.h+98>o.h)damage=true
  }
  if(sound&&(!p.flight||!p.lastSound||p.time-p.lastSound>.12||sound>100)){sfx(sound===100?11:sound===500?12:13);p.lastSound=p.time}
- if(damage&&p.shield&&!p.immune&&!p.flight){p.shield=false;p.immune=.45;sfx(16)}
  if(!p.flight&&!p.immune&&(damage||p.h< -100)){
  p.combo=0;p.hit=.57;p.flash=.55;p.loss=p.endless?0:Math.floor(p.score/10);p.score-=p.loss
  if(p.endless)p.life--

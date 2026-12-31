@@ -90,6 +90,7 @@ function pause(){
  panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>',[['再開',resume],['最初からやり直す',()=>begin(p.id)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
 const tips={jump:'棘の手前でジャンプ　／　タップ・Space・↑',double:'もう一度ジャンプして上段へ',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。直前の安全な場所から再開します。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、周囲の魂を自動で回収します。'}
+function hintKey(k){return ['B','T','P'].includes(k)?'hazard3_'+k:k}
 function guide(){
  let h=p.hints[0];if(!h||p.u<h[0]-1e-6)return
  let [at,k]=p.hints.shift()
@@ -99,8 +100,8 @@ function guide(){
  if(k==='down')p.hints.unshift([at+1.52,'lower'])
  if(k==='dive')p.hints.unshift([at+.55,'fast'])
  }else if(['second','lower','fast'].includes(k))required={second:'double',lower:'down',fast:'dive'}[k]
- else if(p.practice||!db.seen.includes(k)){
- if(!p.practice){db.seen.push(k);save()}
+ else if(p.practice||!db.seen.includes(hintKey(k))){
+ if(!p.practice){db.seen.push(hintKey(k));save()}
  engine.pause();panel(p.practice?'死神くん':features[k]?.[0]||(k==='dash'?'空中ダッシュ':'崩れる足場'),'<p>'+(features[k]?.[1]||tips[k])+'</p>',[['続ける',()=>{closePanel();play(engine)}]])
  }
 }
@@ -124,14 +125,14 @@ function result(){
  let fresh=p.score>db.best;db.best=Math.max(p.score,db.best);save();sfx(fresh?23:22)
  panel('エンドレス配魂','<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db.best)+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post('SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0)],['タイトルへ',home]],home);return
  }
- let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],fresh=!old||p.score>old.score,best=Math.max(old?.pt||0,pt)
+ let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],prior=old?.course===4?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
  let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'
  if(p.practice){
  panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
  return
  }
- db.records[i]={score:Math.max(p.score,old?.score||0),pt:best,route:dest};save()
- score='<div class=caption>'+(!old?'初回配魂':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
+ db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:4,previousScore:old?.course===4?old.previousScore:old?.score};save()
+ score='<div class=caption>'+(!old?'初回配魂':old.course!==4?'新コース初回':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
  if(p.cat){
  mode='ending';let art=new Image;art.className='endart';art.src='images/ending/'+['heaven','hell','together'][j]+'.png'
  if(j===2){play(engine);engine.volume=db.vol[1]*.52}else music.pause()
@@ -141,7 +142,7 @@ function result(){
  setTimeout(()=>{art.style.animation='none';art.style.transition='opacity 1.5s';art.style.opacity=0},3650)
  setTimeout(()=>{engine.pause();panel('END ― '+endings[j],score,[['X ポスト',()=>post(endings[j])],['掲示板へ',board]],board)},5350);return
  }
- board();sfx(old&&fresh?23:22)
+ board();sfx(old?.course===4&&fresh?23:22)
  panel('','<div class="scene '+(j?'red':'')+'"><img src="images/characters/'+data[i][0]+'/'+(j?'hell':'heaven')+'.png"><article><div class=caption>配魂先　'+dest+'</div><h2>'+data[i][1]+'</h2><p>「'+data[i][7+j]+'」</p>'+score+'<p></p></article></div>',[['掲示板へ',closePanel]],closePanel,'result')
 }
 function paint(p){
@@ -152,21 +153,22 @@ function paint(p){
  let near=p.items.filter(o=>o.u+o.len>p.u-1.3&&o.u<p.u+3.4)
  for(let o of near){
  let x=X+(o.u-p.u)*s,y=610-o.h,w=o.len*s
- if(o.type==='gap'){
+ if(['chains','fire','slit'].includes(o.type)){
+ drawTrap(c,o.type,x,w,p.time)
+ }else if(o.type==='gap'){
  let grad=c.createLinearGradient(0,589,0,710);grad.addColorStop(0,'#101726');grad.addColorStop(.58,'#02020c')
  rect(x,589,w,131,grad);rect(x-4,589,4,130,'#6e5256');rect(x+w,589,4,130,'#6e5256')
- }else if(o.type==='bridge'||o.type==='seal'){
- let b=o.type==='bridge',color=b?'#ffd474':'#de90ff'
+ }else if(o.type==='seal'){
+ let color='#de90ff'
  c.save();c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=9
  if(o.broken){
  let f=(p.time-o.at)*2
  if(f<1)for(let i=0;i<26;i++)rect(x+i*w/26,y+f*f*(60+i%6*23),8,6,color)
  }else{
- if(b&&!o.on)c.setLineDash([12,11])
- else{
- rect(x,y,w,17,b?'#6d4723':'#40265e')
+ {
+ rect(x,y,w,17,'#40265e')
  for(let j=12;j<w-15;j+=45){c.beginPath();c.moveTo(x+j,y);c.lineTo(x+j+10,y+14);c.lineTo(x+j+22,y);c.stroke()}
- if(!b)label('↓   ↓   ↓',x+w/2,y+49,28,color)
+ label('↓   ↓   ↓',x+w/2,y+49,28,color)
  }
  c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke()
  }
@@ -183,7 +185,7 @@ function paint(p){
  for(let o of near){
  let x=X+(o.u-p.u)*s,y=610-o.h
  if(x>1390||x< -110)continue
- if(features[o.type]&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')c.drawImage(beam,173,20,454,470,x-47,y-85,94,88)
+ if(o.type==='M'&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')c.drawImage(beam,173,20,454,470,x-47,y-85,94,88)
  if(o.type==='air')c.drawImage(beam,900,36,464,460,x-45,y-80,90,90)
  if(o.type==='dash'&&!o.got)c.drawImage(dash,x-57,y-112,114,114)
  if(o.type!=='soul')continue
@@ -204,8 +206,8 @@ function paint(p){
  c.save();c.translate(X+(p.route==="配魂中"?p.end*415:p.route?p.end*105:0),Y+(p.floor===null?0:Math.sin(p.time*42)*.9));c.rotate(p.pitch)
  c.globalAlpha=p.route&&p.route!=='配魂中'?clamp(1-p.end*3):p.hit?.38:p.immune&&Math.sin(p.time*24)>0?.58:1
  c.drawImage(bike,-98,-130,196,130);c.restore()
- if(p.shield||p.magnet>p.u){
- c.save();c.lineWidth=3;c.strokeStyle=p.shield?'#fff7dd':'#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
+ if(p.magnet>p.u){
+ c.save();c.lineWidth=3;c.strokeStyle='#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
  }
  if(p.hit){rect(0,0,1280,720,'#aa152337');label(p.endless?'LIFE −1':'−'+fmt(p.loss),X,350,34,'#ffbba7')}
  let grad=c.createLinearGradient(0,0,0,122);grad.addColorStop(0,'#020617ed');grad.addColorStop(1,'transparent');rect(0,0,1280,122,grad)
@@ -235,14 +237,65 @@ function loop(ms){
 }
 home();Promise.all(images.map(im=>im.decode())).then(()=>{ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
 function charm(c,k,x,y,t){
- let [color,mark]={B:['#ffd673','灯'],M:['#61d5ff','渦'],T:['#70ffc2','↑'],P:['#f9f3e4','守']}[k]
+ let color='#61d5ff',mark='渦'
  c.save();c.translate(x,y);c.shadowBlur=16;c.shadowColor=color;c.strokeStyle=color;c.fillStyle='#080e24ed';c.lineWidth=2.4
  c.beginPath()
- if(k==='P'){c.moveTo(0,-32);c.lineTo(27,-22);c.quadraticCurveTo(27,19,0,35);c.quadraticCurveTo(-27,19,-27,-22);c.closePath()}
- else if(k==='B'){c.moveTo(0,-39);c.lineTo(30,0);c.lineTo(0,39);c.lineTo(-30,0);c.closePath()}
- else c.arc(0,0,32,0,Math.PI*2)
+ c.arc(0,0,32,0,Math.PI*2)
  c.fill();c.stroke()
- if(k==='M'||k==='T'){for(let i=0;i<3;i++){c.beginPath();let z=i*2.094+t*2;c.arc(0,0,40,z,z+1.32);c.stroke()}}
+ if(k==='M'){for(let i=0;i<3;i++){c.beginPath();let z=i*2.094+t*2;c.arc(0,0,40,z,z+1.32);c.stroke()}}
  c.font='bold 31px "Yu Mincho",serif';c.textAlign='center';c.fillStyle=color;c.fillText(mark,0,10)
+ c.restore()
+}
+function drawTrap(c,type,x,w,t){
+ c.save();c.translate(x,610)
+ function bar(y,h,color){c.fillStyle=color;c.fillRect(0,y,w,h)}
+ function line(points,color,width){
+ c.beginPath();points.forEach(([a,b],i)=>i?c.lineTo(a,b):c.moveTo(a,b));c.strokeStyle=color;c.lineWidth=width;c.stroke()
+ }
+ function points(y,dir){
+ let n=Math.ceil(w/23),u=w/n
+ for(let i=0;i<n;i++){
+ let a=i*u;c.beginPath();c.moveTo(a,y);c.lineTo(a+u*.5,y+dir*13);c.lineTo(a+u,y);c.closePath();c.fillStyle='#bb2844';c.fill();c.strokeStyle='#ff8768';c.lineWidth=1.5;c.stroke()
+ }}
+ if(type==='chains'){
+ let shade=c.createLinearGradient(0,-538,0,-120)
+ shade.addColorStop(0,'#140d2000');shade.addColorStop(1,'#470d23b0')
+ bar(-538,394,shade)
+ let n=Math.ceil(w/45)
+ for(let j=0;j<=n;j++){
+ let a=j*w/n
+ for(let i=0;i<23;i++){
+ let y=-151-17*i
+ c.beginPath();c.ellipse(a,y,i%2?4:8,11,0,0,Math.PI*2)
+ c.strokeStyle='#180a19';c.lineWidth=6;c.stroke()
+ c.strokeStyle=i%2?'#ae4353':'#ed7368';c.lineWidth=2.6;c.stroke()
+ }
+ }
+ bar(-158,16,'#240f1b');bar(-158,3,'#cd5251');points(-143,1)
+ }else if(type==='fire'){
+ let g=c.createLinearGradient(0,0,0,-252)
+ g.addColorStop(0,'#ffcd65');g.addColorStop(.35,'#ec3d25');g.addColorStop(1,'#bd0939a0')
+ for(let k=0;k<3;k++){
+ c.beginPath();c.moveTo(0,0)
+ for(let i=0;i<=24;i++){
+ let a=w*i/24,h=246-74*k-(i%2?36:0)-10*Math.sin(i*2.3+t*6+k)
+ c.lineTo(a,-h)
+ }
+ c.lineTo(w,0);c.closePath();c.fillStyle=[g,'#ff793590','#ffdf84ba'][k];c.fill()
+ }
+ for(let i=0;i<16;i++){let z=(i*.618+t*.48)%1;c.fillStyle='#ffba70';c.fillRect(w*((i*.73)%1),-160-z*116,3,4)}
+ bar(-6,6,'#fff3b6')
+ }else{
+ for(let [a,b] of [[-542,-305],[-134,0]]){
+ bar(a,b-a,'#200f23da')
+ c.save();c.beginPath();c.rect(0,a,w,b-a);c.clip()
+ for(let j=-400;j<w+400;j+=45){
+ for(let side of [-1,1])line([[j,a],[j+side*(b-a),b]],'#923048aa',2)
+ }
+ c.restore()
+ for(let edge of [0,w-6]){c.fillStyle='#e86863';c.fillRect(edge,a,6,b-a)}
+ }
+ points(-305,1);points(-134,-1)
+ }
  c.restore()
 }
