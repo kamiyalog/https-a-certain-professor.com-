@@ -1,0 +1,21 @@
+*{box-sizing:border-box}body{background:#050913;color:#fff4e1;margin:0;font-family:"Yu Mincho","Noto Serif CJK JP",serif}button,input{cursor:pointer}button{font:inherit;letter-spacing:.08em;color:inherit;background:#0d1424;border:1px solid #9b8062;padding:.65em 1.35em}button:hover,button:focus-visible{color:#ffdaa5;border-color:#ffdda9;background:#382820}body.run{display:grid;place-items:center;height:100dvh;overflow:hidden}body.run main{position:relative;width:min(100vw,177.77778dvh);aspect-ratio:16/9;touch-action:none;user-select:none;overflow:hidden}
+#road{width:100%;display:block}#pause{position:absolute;right:2%;top:3%;font:bold min(2vw,3.5dvh) Georgia;padding:.5em .8em;background:#070e1fcc}
+#detail.panel{background:linear-gradient(125deg,#162236fa,#080e1bfc 70%);color:#f9f0df;border:1px solid #a38c6b;box-shadow:0 0 0 5px #090c16,0 0 0 6px #8c7758,0 15px 90px #000;width:min(620px,92vw);max-height:91dvh;padding:clamp(15px,3vw,38px);font-size:clamp(14px,min(2.4vw,3.5vh),20px);text-align:center}
+#detail.panel::backdrop{background:#020715ad}#detail.panel h2{font-size:1.55em;letter-spacing:.19em;margin:0 0 .6em;color:#f1d6a9;font-weight:500}#detail.panel p{line-height:1.85;white-space:pre-line;margin:.75em 0}#detail.panel button{display:inline-block;font:inherit;font-size:.92em;background:#111b2a;width:auto;letter-spacing:.07em;height:auto;padding:.65em 1.2em;color:#fff1d7;border:1px solid #998568;margin:.3em}
+#detail.panel button:hover{background:#573129}#detail.panel button:first-child{background:#68342b}
+#detail label{display:flex;gap:1em;align-items:center;justify-content:space-between;margin:1em 0}input[type=range]{width:55%;accent-color:#daaf79}
+#detail .ghost{width:min(24vh,36vw);display:block;margin:auto}
+#detail.panel.result{width:min(900px,92vw);padding:0;overflow:hidden}
+.scene{display:flex;align-items:center;background:radial-gradient(ellipse at 20% 38%,#43597580,transparent 58%)}.scene.red{background:radial-gradient(ellipse at 20% 38%,#84222285,transparent 58%)}
+.scene img{width:40%;height:min(76vh,61vw);object-fit:contain;object-position:center bottom}.scene article{width:60%;padding:3%;max-height:88dvh;overflow:auto}
+#detail .score{font:1.45em Georgia;color:#ffe1a6;line-height:1.6}#detail .caption{color:#dcb783;letter-spacing:.18em;font-size:.78em}
+#msg{position:fixed;bottom:2%;background:#11192e;color:#fff;padding:1em;z-index:8}#msg:empty{display:none}
+.endart{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;animation:appear 1.2s both}.shut{position:absolute;inset:0;box-shadow:inset 0 0 0 0 #010101;animation:close .5s 3s forwards}
+@keyframes close{to{box-shadow:inset 51vw 0 #010101,inset -51vw 0 #010101}}@keyframes appear{from{opacity:0}to{opacity:1}}
+@media(max-width:540px) and (orientation:portrait){.scene{display:block}.scene img{width:100%;height:32dvh}.scene article{width:100%;max-height:52dvh}body.run:after{content:'横向きでのプレイを推奨します';position:absolute;bottom:8%;font-size:13px;color:#cbb496}}
+#guideBtn{display:flex;align-items:center;gap:.6em;padding:.2em .9em .2em .2em;border:1px solid #a08a62aa;background:linear-gradient(102deg,#27283f,#111728);color:#f5daba;white-space:nowrap;font-size:clamp(13px,1.12vw,18px);letter-spacing:.1em}
+#guideBtn img{height:3.9em;width:3.9em;object-fit:contain;transition:transform .22s;filter:drop-shadow(0 0 6px #9c86ff50)}
+#guideBtn:hover img,#guideBtn:focus-visible img{transform:translateY(-3px) rotate(-5deg)}
+#guideBtn span{display:grid;gap:.1em;text-align:left}
+#guideBtn small{font:inherit;font-size:.75em;color:#c3becc;letter-spacing:.12em}
+@media(max-width:740px){body.board header{gap:.6em}body.board header h1{width:auto;font-size:20px}#guideBtn img{height:3em;width:3em}#guideBtn{padding-right:.5em}body.board header button{padding:.4em .55em}}

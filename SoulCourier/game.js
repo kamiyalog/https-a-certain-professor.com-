@@ -1,0 +1,248 @@
+'use strict'
+const $=id=>document.getElementById(id),main=document.querySelector('main'),dlg=$('detail'),grades=['—','D','C','B','A','S','SS'],key='Haikonin.v1'
+const imgs=data.map(r=>'images/characters/'+r[0]+'/normal.png')
+const images=['background/night','background/dawn','player/scooter','player/scooter_cat','stage/obstacles','stage/gates','stage/souls','stage/dash'].map(path=>{let i=new Image;i.src='images/'+path+'.png';return i})
+let db,mode,p,ctx,last=0,acc=0,selection=0,locked=false,required='',cancelAction,stamp=0
+function blank(){return {game:key,records:Array(13).fill(null),best:0,vol:[.3,.3,1],seen:[],intro:false}}
+function validate(d){
+ let int=x=>Number.isSafeInteger(x)&&x>=0
+ if(d.game!==key||!Array.isArray(d.records)||d.records.length!==13||!d.records.every((r,i)=>r===null||int(r.score)&&int(r.pt)&&r.pt>=1&&r.pt<=6&&['天国','地獄',i===12?'配魂中':'天国'].includes(r.route))||!int(d.best)||!Array.isArray(d.vol)||d.vol.length!==3||!d.vol.every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!Array.isArray(d.seen)||typeof d.intro!=='boolean')throw Error()
+ return d
+}
+function notice(s){$('msg').textContent=s;clearTimeout(stamp);stamp=setTimeout(()=>$('msg').textContent='',3500)}
+try{db=validate(JSON.parse(localStorage.getItem(key)))}catch{db=blank()}
+function save(){try{localStorage.setItem(key,JSON.stringify(db))}catch{notice('自動保存できません。データを書き出してください。')}}
+function progress(){
+ let points=db.records.map(r=>r?.pt||0),p=points.slice(0,12).reduce((a,b)=>a+b),extra=p>=48&&points.slice(0,12).every(Boolean)
+ return {p,points,extra,rank:(p>=48?'至高の':p>=30?'凄腕の':p>=12?'一般':'見習い')+'配魂人',routes:db.records.map(r=>r?.route||'未配魂')}
+}
+function dump(){let a=document.createElement('a');a.href='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(db));a.download='配魂人_save.json';a.click()}
+$('load').onchange=async e=>{
+ let f=e.target.files[0];if(!f)return;e.target.value=''
+ try{let d=validate(JSON.parse(await f.text()));ask('現在の記録を読み込んだデータで上書きしますか？',()=>{db=d;save();home()},closePanel)}catch{notice('このファイルを読み込めませんでした。')}
+}
+const music=new Audio,engine=new Audio(assets.se[5]),sounds=assets.se.map(s=>new Audio(s))
+music.loop=engine.loop=true
+let track=0,enabled=false
+function play(a){a.play().catch(()=>{})}
+function volumes(){music.volume=db.vol[0]*.55;engine.volume=db.vol[1]*.16}
+function bgm(i){if(track!==i){track=i;music.src=assets.bgm[i-1]}volumes();if(enabled)play(music)}
+function enable(){if(!enabled){enabled=true;play(music)}}
+addEventListener('pointerdown',enable);addEventListener('keydown',enable)
+function sfx(i){if(!db.vol[1])return;let a=sounds[i-1];a.volume=db.vol[1]*(i===10?.55:1);a.currentTime=0;play(a)}
+const voiceFiles=[] // 01–03 jump, 04 hit, 05 fall, 06 restart, 07 finish
+let line
+function voice(i){if(!voiceFiles[i-1])return;line?.pause();line=new Audio(voiceFiles[i-1]);line.volume=db.vol[2];play(line)}
+function closePanel(){dlg.close();dlg.className='';dlg.innerHTML='';cancelAction=null;last=0}
+function panel(title,body,actions,back,cls=''){
+ closePanel();dlg.className='panel '+cls;dlg.innerHTML=(title?'<h2>'+title+'</h2>':'')+body
+ let box=dlg.querySelector('article')||dlg,bar=document.createElement('div');box.append(bar)
+ for(let [name,fn] of actions){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{sfx(name.includes('戻')?2:1);fn()};bar.append(b)}
+ cancelAction=back;dlg.showModal()
+}
+dlg.oncancel=e=>{e.preventDefault();if(dlg.className==='')closePanel();else cancelAction?.()}
+function ask(q,yes,no){panel('確認','<p>'+q+'</p>',[['はい',yes],['いいえ',no]],no)}
+function settings(){
+ let back=mode==='run'?pause:closePanel
+ let controls=['BGM','SE','ボイス'].map((n,i)=>'<label>'+n+'<input type=range min=0 max=100 value="'+Math.round(db.vol[i]*100)+'"><span>'+Math.round(db.vol[i]*100)+'%</span></label>').join('')
+ panel('オプション',controls,[['戻る',back],...mode==='run'?[]:[['練習依頼',practice],['データ初期化',()=>ask('すべての記録と設定を消去しますか？',()=>{db=blank();save();home()},settings)]]],back)
+ dlg.querySelectorAll('input').forEach((a,i)=>a.oninput=()=>{a.nextElementSibling.textContent=a.value+'%';db.vol[i]=a.value/100;volumes();save()})
+}
+function screen(m,html,css=''){
+ closePanel();engine.pause();main.style.background='';mode=m;document.body.className=m;$('theme').textContent=css;main.innerHTML=html;window.scrollTo(0,0);last=acc=0
+ if(m!=='run')bgm(1)
+}
+function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
+function home(){
+ screen('home',topHTML,topCSS);ctx=main.querySelector('canvas').getContext('2d')
+ let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><p>制作　久瀬</p><p class=caption>本作はフィクションです。</p>',[['戻る',closePanel]],closePanel)]
+ '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
+}
+function board(){
+ screen('board',boardHTML,boardCSS)
+ let button=document.createElement('button');button.id='guideBtn'
+ button.innerHTML='<img src="images/guide/reaper.png" alt=""><span><small>死神くん</small>練習依頼</span>'
+ button.title='チュートリアルをもう一度見る';button.onclick=()=>{sfx(1);intro()}
+ main.querySelector('h1').after(button)
+ $('back').onclick=home;$('save').onclick=dump;draw()
+}
+const ghost='<img class=ghost src="images/guide/reaper.png">'
+function intro(){board();panel('死神くん',ghost+'<p>「……あー、新人？　説明いる？」</p>',[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
+function practice(){
+ board();panel('練習依頼',ghost+'<p>「……説明するだけじゃ分かんねぇだろ。俺を運べ」</p>',[['依頼票を開く',()=>{
+ panel('死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['配魂開始',()=>{db.intro=true;save();begin(-1)}],['一覧へ戻る',board]],board)
+ }]],board)
+}
+function begin(id){
+ screen('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
+ p=course(id);ctx=$('road').getContext('2d');required='';locked=false
+ bgm(id===0?4:id===13?5:id<=4?2:id<=8?3:4);sfx(4);engine.currentTime=0;play(engine);sfx(5)
+ $('pause').onclick=pause;let finger=null,c=$('road')
+ c.oncontextmenu=e=>e.preventDefault()
+ c.onpointerdown=e=>{if(e.pointerType==='mouse')input(e.button===2?-1:1);else{finger=e.clientY;c.setPointerCapture(e.pointerId)}}
+ c.onpointerup=e=>{if(finger!==null)input(e.clientY-finger>19?-1:1);finger=null};c.onpointercancel=()=>finger=null
+ if(p.practice)p.hints.push([14,'soul'],[24,'loss'],[55,'gate'],[56,'both'])
+}
+function pause(){
+ if(mode!=='run'||p.route)return
+ engine.pause();line?.pause()
+ let resume=()=>{closePanel();play(engine)}
+ panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>',[['再開',resume],['最初からやり直す',()=>begin(p.id)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
+}
+const tips={jump:'棘の手前でジャンプ　／　タップ・Space・↑',double:'もう一度ジャンプして上段へ',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。直前の安全な場所から再開します。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、周囲の魂を自動で回収します。'}
+function guide(){
+ let h=p.hints[0];if(!h||p.u<h[0]-1e-6)return
+ let [at,k]=p.hints.shift()
+ if(['jump','double','down','dive'].includes(k)){
+ required='jump'
+ if(k==='double')p.hints.unshift([at+.38,'second'])
+ if(k==='down')p.hints.unshift([at+1.52,'lower'])
+ if(k==='dive')p.hints.unshift([at+.55,'fast'])
+ }else if(['second','lower','fast'].includes(k))required={second:'double',lower:'down',fast:'dive'}[k]
+ else if(p.practice||!db.seen.includes(k)){
+ if(!p.practice){db.seen.push(k);save()}
+ engine.pause();panel(p.practice?'死神くん':features[k]?.[0]||(k==='dash'?'空中ダッシュ':'崩れる足場'),'<p>'+(features[k]?.[1]||tips[k])+'</p>',[['続ける',()=>{closePanel();play(engine)}]])
+ }
+}
+function input(d){if(mode!=='run'||dlg.open||p.route)return
+ if(required){if((d>0)!==['jump','double'].includes(required))return;required='';last=0}
+ act(p,d)
+}
+onkeydown=e=>{
+ if(dlg.open||e.repeat)return
+ if(mode==='home'&&['ArrowUp','ArrowDown','Enter'].includes(e.code)){e.preventDefault();if(e.code==='Enter')main.querySelector('button.on').click();else select(selection+(e.code==='ArrowUp'?-1:1))}
+ if(mode==='run'){if(e.code==='Escape'){e.preventDefault();pause()};if(['Space','ArrowDown','ArrowUp'].includes(e.code)){e.preventDefault();input(e.code==='ArrowDown'?-1:1)}}
+}
+document.onvisibilitychange=()=>{if(document.hidden){music.pause();if(mode==='run'&&!dlg.open)pause();engine.pause()}else if(enabled)play(music)}
+const endings=['安らかに眠ってね…','絶対許さない。','ずっと、一緒だよ。']
+const fmt=x=>x.toLocaleString('en-US'),clock=t=>Math.floor(t/60)+'分'+String(Math.floor(t%60)).padStart(2,'0')+'秒'
+function post(s){window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(s+'\n#配魂人　#WEBブラウザゲーム\nhttps://note.com/mei_takanashi/n/n2be9d79c3a0b'),'_blank','noopener')}
+function result(){
+ locked=true;engine.pause();$('pause').hidden=true
+ let i=p.id-1,dest=p.route,j=dest==='天国'?0:dest==='地獄'?1:2
+ if(p.endless){
+ let fresh=p.score>db.best;db.best=Math.max(p.score,db.best);save();sfx(fresh?23:22)
+ panel('エンドレス配魂','<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db.best)+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post('SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0)],['タイトルへ',home]],home);return
+ }
+ let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],fresh=!old||p.score>old.score,best=Math.max(old?.pt||0,pt)
+ let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'
+ if(p.practice){
+ panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
+ return
+ }
+ db.records[i]={score:Math.max(p.score,old?.score||0),pt:best,route:dest};save()
+ score='<div class=caption>'+(!old?'初回配魂':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
+ if(p.cat){
+ mode='ending';let art=new Image;art.className='endart';art.src='images/ending/'+['heaven','hell','together'][j]+'.png'
+ if(j===2){play(engine);engine.volume=db.vol[1]*.52}else music.pause()
+ main.style.background=j===0?'#fff':'black';main.replaceChildren(art)
+ if(j===1){let doors=document.createElement('div');doors.className='shut';main.append(doors)}
+ if(j!==1)setTimeout(()=>{sfx(24);let text=document.createElement('div');text.style='position:absolute;bottom:10%;width:100%;text-align:center;text-shadow:0 1px 6px black;font-size:clamp(16px,2vw,32px)';text.textContent='「にゃあ。」';main.append(text)},1900)
+ setTimeout(()=>{art.style.animation='none';art.style.transition='opacity 1.5s';art.style.opacity=0},3650)
+ setTimeout(()=>{engine.pause();panel('END ― '+endings[j],score,[['X ポスト',()=>post(endings[j])],['掲示板へ',board]],board)},5350);return
+ }
+ board();sfx(old&&fresh?23:22)
+ panel('','<div class="scene '+(j?'red':'')+'"><img src="images/characters/'+data[i][0]+'/'+(j?'hell':'heaven')+'.png"><article><div class=caption>配魂先　'+dest+'</div><h2>'+data[i][1]+'</h2><p>「'+data[i][7+j]+'」</p>'+score+'<p></p></article></div>',[['掲示板へ',closePanel]],closePanel,'result')
+}
+function paint(p){
+ let c=ctx,[,,bike,,beam,gate,souls,dash]=images,s=p.speed(),X=256-(p.route==="配魂中"?p.end*240:0),Y=610-p.h,D=(p.T-p.u)*s
+ function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ function label(str,x,y,size,color='#fff5dc',align='center'){c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px "Yu Mincho","Noto Serif CJK JP",serif';c.fillText(str,x,y)}
+ sky(c,images,p.cat?15+165*(p.far-15)/(p.T-15):0,(p.distance||0)/400)
+ let near=p.items.filter(o=>o.u+o.len>p.u-1.3&&o.u<p.u+3.4)
+ for(let o of near){
+ let x=X+(o.u-p.u)*s,y=610-o.h,w=o.len*s
+ if(o.type==='gap'){
+ let grad=c.createLinearGradient(0,589,0,710);grad.addColorStop(0,'#101726');grad.addColorStop(.58,'#02020c')
+ rect(x,589,w,131,grad);rect(x-4,589,4,130,'#6e5256');rect(x+w,589,4,130,'#6e5256')
+ }else if(o.type==='bridge'||o.type==='seal'){
+ let b=o.type==='bridge',color=b?'#ffd474':'#de90ff'
+ c.save();c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=9
+ if(o.broken){
+ let f=(p.time-o.at)*2
+ if(f<1)for(let i=0;i<26;i++)rect(x+i*w/26,y+f*f*(60+i%6*23),8,6,color)
+ }else{
+ if(b&&!o.on)c.setLineDash([12,11])
+ else{
+ rect(x,y,w,17,b?'#6d4723':'#40265e')
+ for(let j=12;j<w-15;j+=45){c.beginPath();c.moveTo(x+j,y);c.lineTo(x+j+10,y+14);c.lineTo(x+j+22,y);c.stroke()}
+ if(!b)label('↓   ↓   ↓',x+w/2,y+49,28,color)
+ }
+ c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.stroke()
+ }
+ c.restore()
+ }else if(o.type==='deck'||o.type==='weak'){
+ let weak=o.type==='weak'
+ if(o.timer>=.77)continue
+ if(o.timer)y+=Math.sin(55*o.timer)*o.timer*6
+ for(let a=0;a<w;a+=340){let width=Math.min(340,w-a);c.drawImage(beam,52,weak?833:592,1432*width/340,weak?136:118,x+a,y-2,width+.4,weak?23:19)}
+ if(weak)rect(x,y,w,2,'#ff8c62ac')
+ }
+ }
+ if(D<1500)gates(c,beam,gate,X+D,p.cat)
+ for(let o of near){
+ let x=X+(o.u-p.u)*s,y=610-o.h
+ if(x>1390||x< -110)continue
+ if(features[o.type]&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')c.drawImage(beam,173,20,454,470,x-47,y-85,94,88)
+ if(o.type==='air')c.drawImage(beam,900,36,464,460,x-45,y-80,90,90)
+ if(o.type==='dash'&&!o.got)c.drawImage(dash,x-57,y-112,114,114)
+ if(o.type!=='soul')continue
+ let k=o.value===100?0:o.value===500?1:2,r=[26,30,35][k]
+ y-=58+Math.sin(p.time*4+o.u*2)*3
+ if(o.got){
+ let f=(p.time-o.at)*5;if(f<1){c.save();c.globalAlpha=1-f;c.strokeStyle=['#95edff','#ffcb74','#ffb3ee'][k];c.lineWidth=3;c.beginPath();c.arc(x,y,13+f*25,0,7);c.stroke();c.restore()}continue
+ }
+ if((p.flight||p.magnet>p.u)&&x<X+290)y+=(Y-60-y)*clamp(1-(x-X-35)/255)
+ c.drawImage(souls,k*724,0,724,724,x-r,y-r,2*r,2*r)
+ }
+ if(p.flight){
+ for(let i=0;i<17;i++){
+ let length=100+110*Math.sin(i*45+p.time*26),y=Y-24-i*1.8
+ let grad=c.createLinearGradient(X-240,y,X-43,y);grad.addColorStop(0,'transparent');grad.addColorStop(1,'#85eeff');rect(X-58-length,y,length,2.5,grad)
+ }
+ }
+ c.save();c.translate(X+(p.route==="配魂中"?p.end*415:p.route?p.end*105:0),Y+(p.floor===null?0:Math.sin(p.time*42)*.9));c.rotate(p.pitch)
+ c.globalAlpha=p.route&&p.route!=='配魂中'?clamp(1-p.end*3):p.hit?.38:p.immune&&Math.sin(p.time*24)>0?.58:1
+ c.drawImage(bike,-98,-130,196,130);c.restore()
+ if(p.shield||p.magnet>p.u){
+ c.save();c.lineWidth=3;c.strokeStyle=p.shield?'#fff7dd':'#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
+ }
+ if(p.hit){rect(0,0,1280,720,'#aa152337');label(p.endless?'LIFE −1':'−'+fmt(p.loss),X,350,34,'#ffbba7')}
+ let grad=c.createLinearGradient(0,0,0,122);grad.addColorStop(0,'#020617ed');grad.addColorStop(1,'transparent');rect(0,0,1280,122,grad)
+ label('SCORE   '+fmt(p.score),32,49,29,undefined,'left')
+ if(p.endless)label('♥ '.repeat(p.life),33,87,23,'#ff987f','left')
+ if(p.combo)label(p.combo+' COMBO',315,48,p.pulse>0?26:20,p.pulse>0?'#fff':'#bfe6ed')
+ if(!p.endless){rect(460,36,360,4,'#a5a7bc77');rect(460,36,360*p.far/p.T,4,'#efc88d');rect(456+360*p.far/p.T,34,8,8,'#fff1d3')}
+ label(p.endless?clock(p.time):p.practice?'練習依頼':'配魂依頼　'+data[p.id-1][0],1090,48,22)
+ let tip=required?tips[required]:D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
+ if(tip&&!p.route&&p.h<365){rect(334,78,612,52,'#04091ae0');label(tip,640,113,23)}
+ if(p.route&&p.route!=='終了'){
+ let f=clamp(p.end/(p.route==='配魂中'?1.75:.62));rect(0,0,1280,720,p.route==='天国'?'rgba(255,250,238,'+f+')':'rgba(0,0,0,'+f+')')
+ if(p.route==='配魂中'){music.volume=db.vol[0]*.55*(1-f);engine.volume=db.vol[1]*(.16+.35*f)}
+ }
+}
+let ready=false
+function loop(ms){
+ requestAnimationFrame(loop)
+ if(!ready||dlg.open){last=0;return}
+ if(mode==='home'){ride(ctx,images[0],images[db.records[12]?.route==='配魂中'?3:2],false,ms/1000);return}
+ if(mode!=='run'||locked)return
+ acc+=last?clamp((ms-last)/1000,0,.12):0;last=ms
+ while(acc>=dt&&!required&&!dlg.open){guide();if(required||dlg.open)break;tick(p);acc-=dt}
+ if(required||dlg.open)acc=0
+ paint(p)
+ if(p.route&&p.end>(p.route==='配魂中'?1.8:.78))result()
+}
+home();Promise.all(images.map(im=>im.decode())).then(()=>{ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
+function charm(c,k,x,y,t){
+ let [color,mark]={B:['#ffd673','灯'],M:['#61d5ff','渦'],T:['#70ffc2','↑'],P:['#f9f3e4','守']}[k]
+ c.save();c.translate(x,y);c.shadowBlur=16;c.shadowColor=color;c.strokeStyle=color;c.fillStyle='#080e24ed';c.lineWidth=2.4
+ c.beginPath()
+ if(k==='P'){c.moveTo(0,-32);c.lineTo(27,-22);c.quadraticCurveTo(27,19,0,35);c.quadraticCurveTo(-27,19,-27,-22);c.closePath()}
+ else if(k==='B'){c.moveTo(0,-39);c.lineTo(30,0);c.lineTo(0,39);c.lineTo(-30,0);c.closePath()}
+ else c.arc(0,0,32,0,Math.PI*2)
+ c.fill();c.stroke()
+ if(k==='M'||k==='T'){for(let i=0;i<3;i++){c.beginPath();let z=i*2.094+t*2;c.arc(0,0,40,z,z+1.32);c.stroke()}}
+ c.font='bold 31px "Yu Mincho",serif';c.textAlign='center';c.fillStyle=color;c.fillText(mark,0,10)
+ c.restore()
+}
