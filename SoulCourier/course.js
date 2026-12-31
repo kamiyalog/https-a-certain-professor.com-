@@ -84,7 +84,7 @@ function tick(p){
  p.hit-=dt
  if(p.hit<=0){
  if(!p.life){p.route='終了';return}
- Object.assign(p,{u:p.safe,h:0,v:0,n:0,drop:0,floor:0,immune:1.85,bridge:null,hit:0,diving:false,pitch:0})
+ Object.assign(p,{u:p.safe,distance:p.safeDistance||0,h:0,v:0,n:0,drop:0,floor:0,immune:1.85,bridge:null,hit:0,diving:false,pitch:0})
  for(let o of p.items)if(o.u+o.len>=p.safe){if(o.type==='weak')o.timer=undefined;if(o.type==='seal')o.broken=false;if(o.type==='M')o.got=false}
  sfx(16);voice(6)
  }return}
@@ -128,7 +128,7 @@ function tick(p){
  if(p.floor===null)sfx(10)
  p.floor=p.h=floor;p.v=p.n=p.drop=0;p.diving=false
  if(weak&&weak.timer===undefined)weak.timer=0
- if(!floor&&!gap&&(safe||p.immune>.4&&!barrier&&!near.some(o=>['thorn','air'].includes(o.type))))p.safe=p.u
+ if(!floor&&!gap&&(safe||p.immune>.4&&!barrier&&!near.some(o=>['thorn','air'].includes(o.type)))){p.safe=p.u;p.safeDistance=p.distance}
  }else{p.floor=null;if(p.v<0&&!p.n)p.n=1}
  }
  p.pitch+=(clamp(-p.v*.00015,-.13,.12)-p.pitch)*.16
@@ -154,6 +154,11 @@ function tick(p){
  if(!p.flight&&!p.immune&&(damage||p.h< -100)){
  p.combo=0;p.hit=.57;p.flash=.55;p.loss=p.endless?0:Math.floor(p.score/10);p.score-=p.loss
  if(p.endless)p.life--
+ if(p.life){
+  const span=p.u-p.safe
+  p.hit=p.endless?.57:.68+Math.min(.72,span*.17)
+  p.rewind={from:p.u,to:p.safe,start:p.distance,finish:p.safeDistance||0,duration:p.hit}
+ }else p.rewind=null
  sfx(damage?14:15);voice(damage?4:5)
  }
  if(p.u>=p.T-1e-7){

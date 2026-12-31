@@ -92,6 +92,7 @@ function pause(){
 const tips={jump:'棘の手前でジャンプ　／　タップ・Space・↑',double:'もう一度ジャンプして上段へ',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。直前の安全な場所から再開します。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、周囲の魂を自動で回収します。'}
 function hintKey(k){return ['B','T','P'].includes(k)?'hazard3_'+k:k}
 function guide(){
+ if(p.hit)return
  let h=p.hints[0];if(!h||p.u<h[0]-1e-6)return
  let [at,k]=p.hints.shift()
  if(['jump','double','down','dive'].includes(k)){
@@ -131,8 +132,17 @@ function result(){
  panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
  return
  }
+ const before=progress()
  db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:5,previousScore:old?.course===5?old.previousScore:old?.score};save()
- score='<div class=caption>'+(!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':'配魂完了')+'</div>'+score+'<div class=caption>'+(p.cat?'最高評価　'+grades[best]:'＋'+(best-(old?.pt||0))+' P　／　最高 '+best+' P')+'</div>'
+ const after=progress(),gain=after.p-before.p
+ const unlocked=after.extra&&!before.extra?'最後の依頼が届きました':before.p<30&&after.p>=30?'依頼 09〜12 を解放しました':before.p<12&&after.p>=12?'依頼 05〜08 を解放しました':''
+ const record=!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':'配魂完了'
+ score=`<div class="receipt">
+ <div class="verdict ${record==='NEW RECORD'?'updated':''}">${record}</div>
+ <div class="tally"><span>SCORE</span><strong>${fmt(p.score)}</strong><b>${grades[pt]}</b></div>
+ <div class="history"><span>最高 SCORE　${fmt(db.records[i].score)}</span><span>最高評価　${grades[best]}</span></div>
+ ${p.cat?'':`<div class="history"><span>合計　${after.p} P</span><span>${gain?'＋'+gain+' P 獲得':'ポイント変動なし'}</span></div>`}
+ ${unlocked?'<div class="arrival">'+unlocked+'</div>':''}</div>`
  if(p.cat){
  mode='ending';let art=new Image;art.className='endart';art.src='images/ending/'+['heaven','hell','together'][j]+'.png'
  if(j===2){play(engine);engine.volume=db.vol[1]*.52}else music.pause()
@@ -143,9 +153,20 @@ function result(){
  setTimeout(()=>{engine.pause();panel('END ― '+endings[j],score,[['X ポスト',()=>post(endings[j])],['掲示板へ',board]],board)},5350);return
  }
  board();sfx(old?.course===5&&fresh?23:22)
- panel('','<div class="scene '+(j?'red':'')+'"><img src="images/characters/'+data[i][0]+'/'+(j?'hell':'heaven')+'.png"><article><div class=caption>配魂先　'+dest+'</div><h2>'+data[i][1]+'</h2><p>「'+data[i][7+j]+'」</p>'+score+'<p></p></article></div>',[['掲示板へ',closePanel]],closePanel,'result')
+ panel('','<div class="scene '+(j?'red':'')+'"><img src="images/characters/'+data[i][0]+'/'+(j?'hell':'heaven')+'.png"><article><div class=caption>配魂先　'+dest+'</div><h2>'+data[i][1]+'</h2><p>「'+data[i][7+j]+'」</p>'+score+'</article></div>',[['掲示板へ',closePanel],['再挑戦',()=>begin(i+1)]],closePanel,'result')
 }
+// Only the camera and rider drawing move during recovery. Physics resumes at the checkpoint.
 function paint(p){
+ const r=p.rewind,back=r&&p.hit>0
+ let f=0
+ if(back){
+  const t=clamp((1-p.hit/r.duration-.18)/.74)
+  f=t*t*(3-2*t)
+  p={...p,u:r.from+(r.to-r.from)*f,distance:r.start+(r.finish-r.start)*f,
+     h:p.h*(1-f),pitch:p.pitch*(1-f)}
+ }
+ const returning=r&&p.u<r.from&&!p.route
+
  let c=ctx,[,,bike,,beam,gate,souls,dash]=images,s=p.speed(),X=256-(p.route==="配魂中"?p.end*240:0),Y=610-p.h,D=(p.T-p.u)*s
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function label(str,x,y,size,color='#fff5dc',align='center'){c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px "Yu Mincho","Noto Serif CJK JP",serif';c.fillText(str,x,y)}
@@ -210,15 +231,54 @@ function paint(p){
  if(p.magnet>p.u){
  c.save();c.lineWidth=3;c.strokeStyle='#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
  }
- if(p.hit){rect(0,0,1280,720,'#aa152337');label(p.endless?'LIFE −1':'−'+fmt(p.loss),X,350,34,'#ffbba7')}
+ if(p.hit){
+ rect(0,0,1280,720,back&&f>0?'rgba(11,30,60,.22)':'#aa152337')
+ c.save();c.globalAlpha=1-f;label(p.endless?'LIFE −1':'−'+fmt(p.loss),X,350,34,'#ffbba7');c.restore()
+ }
+ if(returning||back){
+  // Mark the original contact point below the road, clear of the obstacle silhouettes.
+  const x=X+(r.from-p.u)*s
+  if(x<1325){
+   c.save();c.translate(x,610);c.globalAlpha=back?.98:clamp((x-X)/82)
+   c.fillStyle='#ff967f';c.beginPath();c.moveTo(0,9);c.lineTo(-10,23);c.lineTo(10,23);c.fill()
+   rect(-65,28,130,38,'#180e17ed');label('ミス地点',0,55,21,'#ffbba7');c.restore()
+  }
+ }
  let grad=c.createLinearGradient(0,0,0,122);grad.addColorStop(0,'#020617ed');grad.addColorStop(1,'transparent');rect(0,0,1280,122,grad)
  label('SCORE   '+fmt(p.score),32,49,29,undefined,'left')
  if(p.endless)label('♥ '.repeat(p.life),33,87,23,'#ff987f','left')
- if(p.combo)label(p.combo+' COMBO',315,48,p.pulse>0?26:20,p.pulse>0?'#fff':'#bfe6ed')
- if(!p.endless){rect(460,36,360,4,'#a5a7bc77');rect(460,36,360*p.far/p.T,4,'#efc88d');rect(456+360*p.far/p.T,34,8,8,'#fff1d3')}
+ if(p.combo)label(p.combo+' COMBO',332,48,p.pulse>0?25:21,p.pulse>0?'#fff':'#bfe6ed')
+ if(!p.endless){
+ let ratio=clamp(p.u/p.T)
+ rect(460,36,360,5,'#a5a7bc77');rect(460,36,360*ratio,5,'#efc88d')
+ if(returning||back){
+  let marker=460+360*r.from/p.T
+  rect(460+360*ratio,36,marker-460-360*ratio,5,'#ff947e');rect(marker-2,26,4,10,'#ff947e')
+ }
+ c.save();c.translate(460+360*ratio,38);c.rotate(Math.PI/4);rect(-5,-5,10,10,'#fff1d3');c.restore()
+ label(Math.floor(ratio*100)+'%',846,46,19,'#eadac1','left')
+ }
+ if((back||returning)&&r.from>r.to){
+  let k=clamp((p.u-r.to)/(r.from-r.to))
+  c.save()
+  if(back){
+   rect(411,76,458,94,'#04091aea')
+   label('◀◀　巻き戻し　'+(r.from-r.to).toFixed(1)+' 秒',640,110,25,'#fff2d6')
+   rect(453,129,374,4,'#9dacbd79');rect(453+374*k,129,374*(1-k),4,'#f79780')
+   rect(451,123,4,16,'#91ebff');rect(825,123,4,16,'#ff947e')
+   rect(449+374*k,124,9,14,'#fff3d5')
+   label('復帰',454,159,17,'#91ebff');label('ミス',827,159,17,'#ffaf98')
+  }else{
+   c.globalAlpha=clamp((r.from-p.u)*5)
+   rect(494,61,292,36,'#05091ad9')
+   label('ミス地点まで　'+(r.from-p.u).toFixed(1)+' 秒',640,87,21,'#ffd4c2')
+  }
+  c.restore()
+ }
+ if(p.immune>0){rect(X-52,Y+10,104,4,'#101929');rect(X-52,Y+10,104*clamp(p.immune/1.85),4,'#91ebff')}
  label(p.endless?clock(p.time):p.practice?'練習依頼':'配魂依頼　'+data[p.id-1][0],1090,48,22)
  let tip=required?tips[required]:D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
- if(tip&&!p.route&&p.h<365){rect(334,78,612,52,'#04091ae0');label(tip,640,113,23)}
+ if(tip&&!p.hit&&!returning&&!p.route&&p.h<365){rect(334,78,612,52,'#04091ae0');label(tip,640,113,23)}
  if(p.route&&p.route!=='終了'){
  let f=clamp(p.end/(p.route==='配魂中'?1.75:.62));rect(0,0,1280,720,p.route==='天国'?'rgba(255,250,238,'+f+')':'rgba(0,0,0,'+f+')')
  if(p.route==='配魂中'){music.volume=db.vol[0]*.55*(1-f);engine.volume=db.vol[1]*(.16+.35*f)}
