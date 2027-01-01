@@ -82,7 +82,10 @@ function buildEndless(p){
   }else land(end,0,reward)
   block.sort((x,y)=>x.u-y.u)
   p.items.push(...block)
-  a+=Math.max(end+.38,...block.map(o=>o.u+o.len+.44))+.9*(1-clamp(a/80))
+  // Item positions already include the block start. Add only the recovery gap.
+  let finish=a+end
+  for(const o of block)finish=Math.max(finish,o.u+o.len)
+  a=finish+.44+.9*(1-clamp(a/80))
   p.next=a-6
  }
  do{p.extend()}while(p.next<=0)
@@ -157,12 +160,15 @@ function tick(p){
  p.far=Math.max(p.far,p.u);p.immune=Math.max(0,p.immune-dt);p.pulse-=dt;p.flash-=dt
  if(p.endless&&p.u>=p.next)p.extend()
  let floor=0,weak,gap=false,safe=true,near=p.near||(p.near=[]),barrier=false
+ // Dense endless sequences still need a grounded checkpoint between hazards.
+ const compact=p.endless&&p.u-p.safe>1.5
+ const ahead=compact?.50:.85,behind=compact?.18:.42
  near.length=0
  for(let o of p.items){
  if(o.u>p.u+1)break
  if(o.u+o.len<p.u-.6)continue
  let d=p.u-o.u
- if(hazards.has(o.type)&&d>-.85&&d<o.len+.42)safe=false
+ if(hazards.has(o.type)&&d>-ahead&&d<o.len+behind)safe=false
  if(o.type==='weak'&&o.timer!==undefined&&o.timer<.77){o.timer+=dt;if(o.timer>=.77)sfx(17)}
  if(d>=0&&d<=o.len){
  if(o.type==="gap"){
