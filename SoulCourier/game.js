@@ -55,7 +55,7 @@ function showScene(m,html,css=''){
 function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.7</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.9</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function board(){
@@ -171,9 +171,10 @@ function paint(p){
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function label(str,x,y,size,color='#fff5dc',align='center'){c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px "Yu Mincho","Noto Serif CJK JP",serif';c.fillText(str,x,y)}
  sky(c,images,p.cat?15+165*(p.far-15)/(p.T-15):0,(p.distance||0)/400)
- let near=[]
+ let near=p.visible||(p.visible=[])
+ near.length=0
  for(const o of p.items){
-  if(!p.endless&&o.u>=p.u+3.4)break
+  if(o.u>=p.u+3.4)break
   if(o.u+o.len>p.u-1.3&&o.u<p.u+3.4)near.push(o)
  }
  for(let o of near){
@@ -298,7 +299,7 @@ function loop(ms){
  if(mode==='home'){if(handheld&&ms-homeFrame<31)return;homeFrame=ms;ride(ctx,images[0],images[db.records[12]?.route==='配魂中'?3:2],false,ms/1000);return}
  if(mode!=='run'||locked)return
  if(last&&!required)sampleFrame(ms-last)
- acc+=last?clamp((ms-last)/1000,0,.12):0;last=ms
+ acc+=last?clamp((ms-last)/1000,0,.05):0;last=ms
  while(acc>=dt&&!required&&!dlg.open){guide();if(required||dlg.open)break;tick(p);acc-=dt}
  if(required||dlg.open)acc=0
  paint(p)
@@ -331,14 +332,18 @@ function drawTrap(c,type,x,w,t){
  shade.addColorStop(0,'#140d2000');shade.addColorStop(1,'#470d23b0')
  bar(-538,394,shade)
  let n=Math.ceil(w/45)
- for(let j=0;j<=n;j++){
- let a=j*w/n
- for(let i=0;i<23;i++){
- let y=-151-17*i
- c.beginPath();c.ellipse(a,y,i%2?4:8,11,0,0,Math.PI*2)
- c.strokeStyle='#180a19';c.lineWidth=6;c.stroke()
- c.strokeStyle=i%2?'#ae4353':'#ed7368';c.lineWidth=2.6;c.stroke()
- }
+ // Batch links by colour instead of stroking every link separately.
+ for(let layer=0;layer<3;layer++){
+  c.beginPath()
+  for(let j=0;j<=n;j++){
+   let a=j*w/n
+   for(let i=layer===2?1:0;i<23;i+=layer?2:1){
+    let y=-151-17*i,r=i%2?4:8
+    c.moveTo(a+r,y);c.ellipse(a,y,r,11,0,0,Math.PI*2)
+   }
+  }
+  c.strokeStyle=layer===0?'#180a19':layer===1?'#ed7368':'#ae4353'
+  c.lineWidth=layer?2.6:6;c.stroke()
  }
  bar(-158,16,'#240f1b');bar(-158,3,'#cd5251');points(-143,1)
  }else if(type==='fire'){

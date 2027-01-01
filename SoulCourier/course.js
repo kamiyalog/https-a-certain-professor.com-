@@ -1,92 +1,132 @@
 // Distances are expressed in seconds at the local cruising speed.
 const dt=1/120, clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x))
-// Thin only new groups. Keep the endpoints, changes of direction and rare souls.
-// A removed pickup's points travel with its nearest retained blue neighbour.
-function spaceGuide(p,start=0){
- const group=p.items.slice(start).filter(o=>o.type==='soul').sort((a,b)=>a.u-b.u)
- const omit=new Set()
- const inputs=p.plan.map(a=>a[0])
- for(let i=1;i<group.length-1;i++){
-  const a=group[i-1],b=group[i],c=group[i+1]
-  if(b.value!==100||omit.has(a)||c.u-a.u>.51||inputs.some(t=>Math.abs(b.u-t)<.045))continue
-  if((b.h-a.h)*(c.h-b.h)<0 && Math.min(Math.abs(b.h-a.h),Math.abs(c.h-b.h))>8)continue
-  if((b.h<5)!==(a.h<5)||(b.h<5)!==(c.h<5))continue
-  if(Math.abs(b.h-(a.h+c.h)*.5)>55)continue
-  const target=a.value===100&&(c.value!==100||b.u-a.u<=c.u-b.u)?a:c
-  if(target.value!==100||target.bonus)continue
-  target.bonus=b.value;omit.add(b)
+// Map the original score budget to short groups around inputs and landings.
+function spaceGuide(p){
+ const marks=routeCues[p.id].map(([t,h])=>({type:'soul',u:t/120,h,len:0,value:100,bonus:-100}))
+ let i=0
+ for(const o of p.items){
+  if(o.type!=='soul')continue
+  while(i+1<marks.length && 2*o.u>marks[i].u+marks[i+1].u)i++
+  const m=marks[i],points=m.value+m.bonus+o.value
+  m.value=Math.max(m.value,o.value);m.bonus=points-m.value
  }
- if(omit.size)p.items=p.items.filter(o=>!omit.has(o))
+ // A quick change of direction can introduce a cue where there was no pickup.
+ for(const m of marks)if(m.bonus<0){
+  const donor=marks.reduce((x,y)=>x.bonus>y.bonus?x:y)
+  donor.bonus-=100;m.bonus=0
+ }
+ p.items=p.items.filter(o=>o.type!=='soul').concat(marks).sort((x,y)=>x.u-y.u)
+ return p
+}
+function buildEndless(p){
+ let a=2,bag=[],last='',level=-1
+ const groups=[['thorn','gap','rain','weak','magnet'],['chains','seal','wide'],['fire','slit','dash'],['pair','high','storm']]
+ p.extend=()=>{
+  const cutoff=Math.min(p.safe,p.u-5)
+  while(p.items.length&&p.items[0].u+p.items[0].len<cutoff)p.items.shift()
+  while(p.plan.length&&p.plan[0][0]<cutoff)p.plan.shift()
+  const tier=Math.min(3,Math.floor(a/12))
+  if(!bag.length||level!==tier){
+   bag=groups.slice(0,tier+1).flat()
+   for(let i=bag.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]
+   }
+   if(level!==tier){
+    const fresh=bag.filter(k=>groups[tier].includes(k))
+    bag=bag.filter(k=>!fresh.includes(k)).concat(fresh)
+   }
+   if(bag.at(-1)===last)bag.unshift(bag.pop())
+   level=tier
+  }
+  const pattern=last=bag.pop(),block=[]
+  function put(type,t,h=0,len=0,value=0){
+   const item={type,u:a+t,h,len,value};block.push(item);p.total+=value;return item
+  }
+  const cue=(t,h=0,v=400)=>put('soul',t,h,0,100).bonus=v-100
+  const jump=(t=0,h=0,d=1)=>{p.plan.push([a+t,d]);cue(t,h)}
+  const land=(t,h=0,v=500)=>put('soul',t,h,0,v)
+  let end=.875
+  // Divide the original takeoff reward across a short group.
+  cue(-.17,0,100)
+  const rise=!['dash','chains','wide','fire','high'].includes(pattern)
+  if(rise)cue(.17,119,100)
+  p.plan.push([a,1]);cue(0,0,rise?200:300)
+  switch(pattern){
+   case 'thorn':put('thorn',.43);break
+   case 'gap':put('gap',.22,0,.44);break
+   case 'rain':put('rain',.43).lead=.22;break
+   case 'weak':put('thorn',.43);put('weak',.34,150,1.48);land(.64,150);end=1.8;break
+   case 'magnet':put('M',.4,186);put('gap',.22,0,.43);land(.875);jump(1.36);put('thorn',1.79);end=2.235;break
+   case 'chains':put('thorn',.31);jump(.41,186,-1);put('chains',.91,130,.55);end=.72;break
+   case 'seal':put('seal',.34,150,1.94);land(.64,150);jump(1.22,150,-1);put('thorn',1.91,150);end=1.49;break
+   case 'wide':case 'fire':case 'high':
+    jump(.38,187)
+    if(pattern==='wide')put('gap',.22,0,.85)
+    else put('fire',.65,248,.26)
+    end=1.435
+    if(pattern==='high'){put('deck',1.03,150,1.1);land(1.29,150);jump(1.72,150,-1);put('air',2.3,128);end=1.99}
+    break
+   case 'slit':put('deck',.35,150,2);put('slit',.83,150,.8);land(.64,150);jump(1.96,150,-1);end=2.23;break
+   case 'dash':put('dash',.4,175,5.6);put('gap',1.35,0,.44);put('air',2.45,146);put('thorn',3.5);put('gap',4.53,0,.46);end=6;break
+   case 'pair':case 'storm':
+    put('thorn',.42);jump(1.08)
+    if(pattern==='storm')put('rain',1.5).lead=.22
+    else put('gap',1.3,0,.44)
+    end=1.955;break
+  }
+  const reward=tier>1&&end>1.4?1000:500
+  // Leave a clear break before the next approach at high speed.
+  if(a<53||['seal','chains','high'].includes(pattern)){
+   cue(end+.17,0,100)
+   put('soul',end,0,0,reward).bonus=-100
+  }else land(end,0,reward)
+  block.sort((x,y)=>x.u-y.u)
+  p.items.push(...block)
+  a+=Math.max(end+.38,...block.map(o=>o.u+o.len+.44))+.9*(1-clamp(a/80))
+  p.next=a-6
+ }
+ do{p.extend()}while(p.next<=0)
  return p
 }
 function course(id){
  let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:times[id]
  let p={id,T,endless,cat,practice,u:0,far:0,time:0,h:0,v:0,n:0,floor:0,safe:0,life:3,score:0,total:0,combo:0,max:0,immune:0,hit:0,flight:0,pitch:0,pulse:0,flash:0,items:[],next:0,plan:[],hints:[],route:'',end:0}
- p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
+ p.speed=()=>endless?400+400*clamp(p.time/100):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
+ if(endless)return buildEndless(p)
  if(id>0)return spaceGuide(buildRoute(p))
  function put(type,u,h=0,len=0,value=0){p.items.push({type,u,h,len,value});p.total+=value}
  function soul(u,h=0,v=100){put('soul',u,h,0,v)}
  function deck(u,h,len,weak=false){put(weak?'weak':'deck',u,h,len)}
- let pos=2,k=0,seed=97+id*53
- function random(n){seed=(seed*16807)%2147483647;return Math.floor(n*(endless?Math.random():seed/2147483647))}
- function block(a,type){
- let double=type===3||type===6
- if(type===4){put('air',a+.6,127);for(let j=0;j<10;j++)soul(a+j*.22);return}
- if(type===7){
-  put('dash',a+.4,175,5.6);if(!endless)p.plan.push([a,1])
-  for(let j=0;j<33;j++)soul(a+.56+j*.154,[0,150,300,150][j%4],j===22?500:100)
-  put('gap',a+1.3,0,.41);put('air',a+2.42,148);put('thorn',a+3.46);put('gap',a+4.5,0,.45);return
+ // The practice sequence is fixed so that prompts and cues stay aligned.
+ for(const [k,type] of [0,3,2,0,2,3,0,4,4,0,4,4,2,2,1].entries()){
+  const a=2+k*3.6,double=type===3,platform=double||type===2
+  if(k<4)p.hints.push([a,['jump','double','down','dive'][k]])
+  if(type===4){put('air',a+.6,127);continue}
+  p.plan.push([a,1])
+  if(double)p.plan.push([a+.38,1])
+  if(k===3)p.plan.push([a+.55,-1])
+  if(type===1)put('gap',a+.21,0,.44)
+  else put('thorn',a+.435)
+  if(platform){
+   if(double)deck(a+.24,150,.58)
+   deck(a+(double?.6:.34),double?300:150,double?1.13:1.34)
+   p.plan.push([a+1.52,-1]);put('air',a+2.21,125)
+  }
  }
- if(!endless)p.plan.push([a,1]);if(double&&!endless)p.plan.push([a+.38,1])
- let z=double?300:150,platform=[2,3,5,6].includes(type)
- if(type===1)put('gap',a+.21,0,.44)
- else put('thorn',a+.435)
- if(platform){
- deck(a+(double?.6:.34),z,double?1.13:1.34,type===5||type===6)
- if(double)deck(a+.24,150,.58)
- if(type===2||type===3){p.plan.push([a+1.52,-1]);put('air',a+2.21,125)}
+ deck(T-2.16,150,2.7)
+ // Keep the practice score budget while giving elevated cues a distinct colour.
+ const marks=routeCues[-1]
+ for(const [i,[t,h]] of marks.entries()){
+  const base=h>=300?1000:h>=150&&h%150===0?500:100
+  soul(t/120,h,base)
  }
- for(let j=0;j<=5;j++){
- let t=.163*j,H=q=>880*q-1000*q*q
- let h=double&&t>.38?H(.38)+H(t-.38):H(t)
- soul(a+t,Math.max(platform&&t>.55?z:0,h))
+ const pickups=p.items.filter(o=>o.type==='soul')
+ for(let i=0;p.total<24100;i++){
+  const o=pickups[i%pickups.length]
+  o.bonus=(o.bonus||0)+100;p.total+=100
  }
- if(platform){
- soul(a+1.07,z);soul(a+1.32,z,double&&k%4===0?1000:500)
- if(type===2||type===3)soul(a+1.7,z-90)
- else soul(a+1.6,z-36)
- }else{ soul(a+1.12);soul(a+1.37,0,type===1?500:100)}
- for(let t=type===6?2.36:2.09;t<=p.spacing-.22;t+=.245)soul(a+t)
- }
- p.extend=()=>{
- const start=k===0?0:p.items.length
- let bound=endless?p.u+20:T-(cat?6:3)
- while(pos<bound){
- let tier=endless?Math.min(5,Math.floor(pos/60)):practice?0:cat?2:Math.floor((id-1)/4)
- p.spacing=endless?Math.max(2.52,3.45-tier*.16):practice?3.6:3.4-tier*.25-(id-1)%4*.065
- let type=random(tier===0?5:tier===1?7:8)
- if(endless&&tier>=3&&Math.random()<Math.min(.85,.2+pos/1200))type=[3,5,6,1][random(4)]
- if(!endless&&k<4)type=practice?[0,3,2,4][k]:[[0,1,2,3],[1,2,0,3],[2,3,4,1],[3,0,2,1]][(id-1)%4][k]
- if(tier>=1&&k===4)type=5
- if(tier>=2&&k%9===6)type=7
- if(practice&&k===3)type=0
- if(type===7&&pos+8>bound)type=3
- if(pos+p.spacing>bound)break
- if(practice&&k<4)p.hints.push([pos,['jump','double','down','dive'][k]])
- if(!endless&&[5,6,7].includes(type))p.hints.push([pos-1.35,type===7?'dash':'weak'])
- if(type===7&&!endless){bound+=2.85;T+=2.85;p.T=T}block(pos,type);pos+=type===7?7.9:p.spacing;k++
- }
- if(endless)spaceGuide(p,start)
- p.items.sort((a,b)=>a.u-b.u)
- }
- for(let j=0;j<5;j++)soul(.6+j*.23)
- p.extend()
- if(!endless){
- for(let t=pos;t<T-(cat?5:2.2);t+=.24)soul(t)
- deck(T-(cat?5:2.16),150,cat?5.55:2.7)
- if(cat){deck(T-3.2,300,1.9);deck(T-1.85,450,3.3)}
- }
- return endless?p:spaceGuide(p)
+ p.items.sort((x,y)=>x.u-y.u)
+ return p
 }
 function act(p,dir){
  if(p.hit||p.flight||p.route)return
@@ -98,6 +138,7 @@ function rainHeight(o,u){
  const q=clamp((u-o.u+o.lead+.53)/.53)
  return o.h+(710-o.h)*(1-q*q)
 }
+const hazards=new Set(['gap','thorn','air','rain','fire','chains','slit'])
 function tick(p){
  if(p.route){p.end+=dt;if(p.route==='配魂中')p.distance+=240*dt;return}
  p.time+=dt
@@ -114,13 +155,14 @@ function tick(p){
  if(old>=-12||p.flight)p.u+=dt*(p.flight?2:1);
  p.distance=(p.distance||0)+(p.u-prev)*speed
  p.far=Math.max(p.far,p.u);p.immune=Math.max(0,p.immune-dt);p.pulse-=dt;p.flash-=dt
- if(p.endless&&p.u>=p.next){p.items=p.items.filter(o=>o.u+o.len>p.u-6);p.extend();p.next=p.u+7}
- let floor=0,weak,gap=false,safe=true,near=[],barrier=false
+ if(p.endless&&p.u>=p.next)p.extend()
+ let floor=0,weak,gap=false,safe=true,near=p.near||(p.near=[]),barrier=false
+ near.length=0
  for(let o of p.items){
  if(o.u>p.u+1)break
  if(o.u+o.len<p.u-.6)continue
  let d=p.u-o.u
- if(['gap','thorn','air','rain','fire','chains','slit'].includes(o.type)&&d>-.85&&d<o.len+.42)safe=false
+ if(hazards.has(o.type)&&d>-.85&&d<o.len+.42)safe=false
  if(o.type==='weak'&&o.timer!==undefined&&o.timer<.77){o.timer+=dt;if(o.timer>=.77)sfx(17)}
  if(d>=0&&d<=o.len){
  if(o.type==="gap"){
