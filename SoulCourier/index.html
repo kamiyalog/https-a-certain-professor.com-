@@ -1,1 +1,89 @@
-<!doctype html><html lang=ja><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>配魂人</title><link rel=stylesheet href="game.css?v=065"><body><style id=theme></style><main></main><dialog id=detail></dialog><input type=file id=load hidden accept=".json"><div id=msg></div><script src="approved.js?v=065"></script><script src="routes.js"></script><script src="course.js"></script><script src="performance.js?v=065"></script><script src="game.js?v=065"></script><script src="mobile.js?v=065"></script></body></html>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<script>
+const PASS_LOCK = true; // true = 鍵あり ／ false = 鍵なし（一般公開）
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>配魂人</title>
+<link rel="stylesheet" href="game.css?v=065">
+<style>
+#entry{position:fixed;inset:0;z-index:1000;overflow:auto;display:flex;padding:16px;background:linear-gradient(#060b19a6,#030713b8),url("images/background/night.png") center/cover #050913}
+#entry form{margin:auto;width:min(390px,100%);padding:clamp(18px,5vh,40px) 24px 16px;text-align:center;background:linear-gradient(140deg,#142039f5,#060b17f7);border:1px solid #ac9167;outline:1px solid #88714a;outline-offset:5px;box-shadow:0 14px 60px #0009}
+#entry h1{margin:0;font-size:clamp(28px,7vh,46px);font-weight:500;letter-spacing:.18em;padding-left:.18em}
+#entry small{display:block;font:11px Georgia,serif;letter-spacing:.5em;color:#d7be95;margin:6px 0 24px}
+#entry label{display:block;font-size:15px;letter-spacing:.1em}
+#entry input{display:block;width:100%;padding:10px;background:#040b19;border:1px solid #86775f;color:#fff;text-align:center;font-size:22px;letter-spacing:.5em;padding-left:.5em;border-radius:0;margin:12px 0}
+#entry button{background:#65382c;width:100%;min-height:44px}
+#entry :focus-visible{outline:2px solid #ffd99a;outline-offset:2px}
+#entry p{font-size:14px;color:#ffbaa1;min-height:1.5em;margin:10px 0 0}
+@media(max-height:400px){#entry small{display:none}#entry h1{margin-bottom:8px}#entry form{padding:10px 18px}#entry input{margin:6px 0}}
+</style>
+</head>
+<body>
+<style id="theme"></style><main></main><dialog id="detail"></dialog>
+<input type="file" id="load" hidden accept=".json"><div id="msg"></div>
+<div id="entry">
+<form autocomplete="off">
+<h1>配魂人</h1><small>HAIKONIN</small>
+<label for="passcode">パスワードを入力してください</label>
+<input id="passcode" type="password" inputmode="numeric" enterkeyhint="go" autocomplete="off" required aria-describedby="feedback">
+<button type="submit" disabled>入る</button>
+<p id="feedback" role="status" aria-live="polite"></p>
+<noscript>JavaScriptを有効にしてください。</noscript>
+</form>
+</div>
+<script>
+(()=>{
+ const entry=document.getElementById('entry')
+ const form=entry.querySelector('form'),field=document.getElementById('passcode')
+ const button=form.querySelector('button'),message=document.getElementById('feedback')
+ const expected='a8899f6ce1203a6f46ced13e009695d01c0feb473ce15b8cb9a95c8e47273819'
+ async function start(){
+  field.value=''
+  field.disabled=button.disabled=true
+  form.querySelector('label').hidden=true
+  field.hidden=true
+  field.style.display='none'
+  button.hidden=true
+  message.textContent='読み込み中…'
+  try{
+   for(const src of ['approved.js?v=065','routes.js','course.js?v=066','performance.js?v=065','game.js?v=067','mobile.js?v=065']){
+    await new Promise((resolve,reject)=>{
+     const script=document.createElement('script')
+     script.src=src
+     script.onload=resolve
+     script.onerror=reject
+     document.body.append(script)
+    })
+   }
+   entry.remove()
+  }catch{message.textContent='読み込みに失敗しました。ページを再読み込みしてください。'}
+ }
+ form.onsubmit=async event=>{
+  event.preventDefault()
+  if(button.disabled)return
+  button.disabled=true
+  const raw=field.value
+  let digest=''
+  try{
+   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))
+   digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')
+  }catch{
+   message.textContent='HTTPSで開くか、対応ブラウザでお試しください。'
+   button.disabled=false
+   return
+  }
+  if(digest===expected)return start()
+  message.textContent='パスワードが違います。'
+  field.value=''
+  button.disabled=false
+  field.focus()
+ }
+ field.oninput=()=>{message.textContent=''}
+ if(PASS_LOCK===false)start()
+ else button.disabled=false
+})()
+</script>
+</body></html>

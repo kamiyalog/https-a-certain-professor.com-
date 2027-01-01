@@ -55,7 +55,7 @@ function showScene(m,html,css=''){
 function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.5</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.7</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function board(){
@@ -182,7 +182,10 @@ function paint(p){
  if(x+w>=-10&&x<=1290)drawTrap(c,o.type,x,w,p.time)
  }else if(o.type==='gap'){
  let grad=c.createLinearGradient(0,589,0,710);grad.addColorStop(0,'#101726');grad.addColorStop(.58,'#02020c')
- rect(x,589,w,131,grad);rect(x-4,589,4,130,'#6e5256');rect(x+w,589,4,130,'#6e5256')
+ rect(x,589,w,131,grad);for(const edge of [x,x+w]){
+  rect(edge-2,589,4,131,'#9d6860')
+  rect(edge-2,589,4,29,'#ffc187')
+ }
  }else if(o.type==='seal'){
  let color='#de90ff'
  c.save();c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=handheld?0:9

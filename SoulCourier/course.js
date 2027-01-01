@@ -1,10 +1,29 @@
 // Distances are expressed in seconds at the local cruising speed.
 const dt=1/120, clamp=(x,l=0,h=1)=>Math.max(l,Math.min(h,x))
+// Thin only new groups. Keep the endpoints, changes of direction and rare souls.
+// A removed pickup's points travel with its nearest retained blue neighbour.
+function spaceGuide(p,start=0){
+ const group=p.items.slice(start).filter(o=>o.type==='soul').sort((a,b)=>a.u-b.u)
+ const omit=new Set()
+ const inputs=p.plan.map(a=>a[0])
+ for(let i=1;i<group.length-1;i++){
+  const a=group[i-1],b=group[i],c=group[i+1]
+  if(b.value!==100||omit.has(a)||c.u-a.u>.51||inputs.some(t=>Math.abs(b.u-t)<.045))continue
+  if((b.h-a.h)*(c.h-b.h)<0 && Math.min(Math.abs(b.h-a.h),Math.abs(c.h-b.h))>8)continue
+  if((b.h<5)!==(a.h<5)||(b.h<5)!==(c.h<5))continue
+  if(Math.abs(b.h-(a.h+c.h)*.5)>55)continue
+  const target=a.value===100&&(c.value!==100||b.u-a.u<=c.u-b.u)?a:c
+  if(target.value!==100||target.bonus)continue
+  target.bonus=b.value;omit.add(b)
+ }
+ if(omit.size)p.items=p.items.filter(o=>!omit.has(o))
+ return p
+}
 function course(id){
  let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:times[id]
  let p={id,T,endless,cat,practice,u:0,far:0,time:0,h:0,v:0,n:0,floor:0,safe:0,life:3,score:0,total:0,combo:0,max:0,immune:0,hit:0,flight:0,pitch:0,pulse:0,flash:0,items:[],next:0,plan:[],hints:[],route:'',end:0}
  p.speed=()=>endless?Math.min(800,400+80*Math.floor(p.time/60)):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
- if(id>0)return buildRoute(p)
+ if(id>0)return spaceGuide(buildRoute(p))
  function put(type,u,h=0,len=0,value=0){p.items.push({type,u,h,len,value});p.total+=value}
  function soul(u,h=0,v=100){put('soul',u,h,0,v)}
  function deck(u,h,len,weak=false){put(weak?'weak':'deck',u,h,len)}
@@ -40,6 +59,7 @@ function course(id){
  for(let t=type===6?2.36:2.09;t<=p.spacing-.22;t+=.245)soul(a+t)
  }
  p.extend=()=>{
+ const start=k===0?0:p.items.length
  let bound=endless?p.u+20:T-(cat?6:3)
  while(pos<bound){
  let tier=endless?Math.min(5,Math.floor(pos/60)):practice?0:cat?2:Math.floor((id-1)/4)
@@ -56,6 +76,7 @@ function course(id){
  if(!endless&&[5,6,7].includes(type))p.hints.push([pos-1.35,type===7?'dash':'weak'])
  if(type===7&&!endless){bound+=2.85;T+=2.85;p.T=T}block(pos,type);pos+=type===7?7.9:p.spacing;k++
  }
+ if(endless)spaceGuide(p,start)
  p.items.sort((a,b)=>a.u-b.u)
  }
  for(let j=0;j<5;j++)soul(.6+j*.23)
@@ -65,7 +86,7 @@ function course(id){
  deck(T-(cat?5:2.16),150,cat?5.55:2.7)
  if(cat){deck(T-3.2,300,1.9);deck(T-1.85,450,3.3)}
  }
- return p
+ return endless?p:spaceGuide(p)
 }
 function act(p,dir){
  if(p.hit||p.flight||p.route)return
@@ -89,7 +110,9 @@ function tick(p){
  sfx(16);voice(6)
  }return}
  let speed=p.speed(),old=p.h,prev=p.u
- p.u+=dt*(p.flight?2:1);p.distance=(p.distance||0)+(p.u-prev)*speed
+ // Once clearly below the lip, fall inside the opening instead of sliding under solid road.
+ if(old>=-12||p.flight)p.u+=dt*(p.flight?2:1);
+ p.distance=(p.distance||0)+(p.u-prev)*speed
  p.far=Math.max(p.far,p.u);p.immune=Math.max(0,p.immune-dt);p.pulse-=dt;p.flash-=dt
  if(p.endless&&p.u>=p.next){p.items=p.items.filter(o=>o.u+o.len>p.u-6);p.extend();p.next=p.u+7}
  let floor=0,weak,gap=false,safe=true,near=[],barrier=false
@@ -101,7 +124,9 @@ function tick(p){
  if(o.type==='weak'&&o.timer!==undefined&&o.timer<.77){o.timer+=dt;if(o.timer>=.77)sfx(17)}
  if(d>=0&&d<=o.len){
  if(o.type==="gap"){
- gap=true
+ // Wheel support at both lips, with extra reach on landing. Never close a narrow pit.
+ const margin=Math.min(1,o.len*speed/128)
+ gap=d*speed>26*margin && (o.len-d)*speed>34*margin
  // A recovery crossing lasts to this pit's far edge, independently of damage immunity.
  if(p.immune)p.bridge=o
  }
@@ -113,7 +138,7 @@ function tick(p){
  }
  if(Math.abs(d)*speed<90)near.push(o)
  }
- if(p.bridge&&(!gap||p.u>p.bridge.u+p.bridge.len))p.bridge=null
+ if(p.bridge&&(p.u<p.bridge.u||p.u>p.bridge.u+p.bridge.len))p.bridge=null
  if(p.flight){
  let left=p.flight-p.u
  p.h=Math.min(212,p.h+dt*360)
@@ -124,7 +149,8 @@ function tick(p){
  let roof=p.cat?465:150+clamp(((p.T-p.u)*speed-270)*.75,0,300)
  if(p.h>roof){p.h=roof;p.v=Math.min(0,p.v)}
  if(gap&&!floor&&!p.bridge)floor=-Infinity
- if(p.v<=0&&old>=floor&&p.h<=floor){
+ const lip=floor===0&&!gap&&old>=-12
+ if(p.v<=0&&(old>=floor||lip)&&p.h<=floor){
  if(p.floor===null)sfx(10)
  p.floor=p.h=floor;p.v=p.n=p.drop=0;p.diving=false
  if(weak&&weak.timer===undefined)weak.timer=0
@@ -143,7 +169,7 @@ function tick(p){
  o.got=true;p.flight=o.u+o.len;p.v=0;p.diving=false;p.floor=null;sfx(18)
  }
  if(o.type==='soul'&&!o.got&&((p.magnet>p.u&&Math.abs(dx)<75)||(p.flight&&dx<=36&&dx>=-45)||(Math.abs(dx)<42&&Math.abs(p.h-o.h)<(o.h===450?52:78)))){
- o.got=true;o.at=p.time;p.score+=o.value;p.max=Math.max(p.max,++p.combo)
+ o.got=true;o.at=p.time;p.score+=o.value+(o.bonus||0);p.max=Math.max(p.max,++p.combo)
  if([10,30,50,100].includes(p.combo))p.pulse=.3
  sound=Math.max(sound,o.value)
  }
