@@ -27,9 +27,9 @@ let track=0,enabled=false
 function play(a){a.play().catch(()=>{})}
 function volumes(){music.volume=db.vol[0]*.55;engine.volume=db.vol[1]*.16}
 function bgm(i){if(track!==i){track=i;music.src=assets.bgm[i-1]}volumes();if(enabled)play(music)}
-function enable(){if(!enabled){enabled=true;play(music)}}
+function enable(){initFx();if(!enabled){enabled=true;play(music)}}
 addEventListener('pointerdown',enable);addEventListener('keydown',enable)
-function sfx(i){if(!db.vol[1])return;let a=sounds[i-1];a.volume=db.vol[1]*(i===10?.55:1);a.currentTime=0;play(a)}
+function sfx(i){if(!db.vol[1]||bufferedSound(i,db.vol[1]*(i===10?.55:1)))return;let a=sounds[i-1];a.volume=db.vol[1]*(i===10?.55:1);a.currentTime=0;play(a)}
 const voiceFiles=[] // 01–03 jump, 04 hit, 05 fall, 06 restart, 07 finish
 let line
 function voice(i){if(!voiceFiles[i-1])return;line?.pause();line=new Audio(voiceFiles[i-1]);line.volume=db.vol[2];play(line)}
@@ -54,8 +54,8 @@ function showScene(m,html,css=''){
 }
 function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
 function home(){
- showScene('home',topHTML,topCSS);ctx=main.querySelector('canvas').getContext('2d')
- let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.4</p>',[['戻る',closePanel]],closePanel)]
+ showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
+ let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.5</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function board(){
@@ -75,7 +75,7 @@ function practice(){
 }
 function begin(id){
  showScene('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
- p=course(id);ctx=$('road').getContext('2d');required='';locked=false
+ p=course(id);ctx=surface($('road'));frameCount=slowFrames=sampleTime=maxDelay=rate=worst=0;required='';locked=false
  bgm(id===0?4:id===13?5:id<=4?2:id<=8?3:4);sfx(4);engine.currentTime=0;play(engine);sfx(5)
  $('pause').onclick=pause;let finger=null,c=$('road')
  c.oncontextmenu=e=>e.preventDefault()
@@ -87,7 +87,7 @@ function pause(){
  if(mode!=='run'||p.route)return
  engine.pause();line?.pause()
  let resume=()=>{closePanel();play(engine)}
- panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>',[['再開',resume],['最初からやり直す',()=>begin(p.id)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
+ panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>'+stats(),[['再開',resume],['最初からやり直す',()=>begin(p.id)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
 const tips={jump:'棘の手前でジャンプ　／　タップ・Space・↑',double:'もう一度ジャンプして上段へ',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。直前の安全な場所から再開します。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、周囲の魂を自動で回収します。'}
 function hintKey(k){return ['B','T','P'].includes(k)?'hazard3_'+k:k}
@@ -171,17 +171,21 @@ function paint(p){
  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
  function label(str,x,y,size,color='#fff5dc',align='center'){c.fillStyle=color;c.textAlign=align;c.font='bold '+size+'px "Yu Mincho","Noto Serif CJK JP",serif';c.fillText(str,x,y)}
  sky(c,images,p.cat?15+165*(p.far-15)/(p.T-15):0,(p.distance||0)/400)
- let near=p.items.filter(o=>o.u+o.len>p.u-1.3&&o.u<p.u+3.4)
+ let near=[]
+ for(const o of p.items){
+  if(!p.endless&&o.u>=p.u+3.4)break
+  if(o.u+o.len>p.u-1.3&&o.u<p.u+3.4)near.push(o)
+ }
  for(let o of near){
  let x=X+(o.u-p.u)*s,y=610-o.h,w=o.len*s
  if(['chains','fire','slit'].includes(o.type)){
- drawTrap(c,o.type,x,w,p.time)
+ if(x+w>=-10&&x<=1290)drawTrap(c,o.type,x,w,p.time)
  }else if(o.type==='gap'){
  let grad=c.createLinearGradient(0,589,0,710);grad.addColorStop(0,'#101726');grad.addColorStop(.58,'#02020c')
  rect(x,589,w,131,grad);rect(x-4,589,4,130,'#6e5256');rect(x+w,589,4,130,'#6e5256')
  }else if(o.type==='seal'){
  let color='#de90ff'
- c.save();c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=9
+ c.save();c.strokeStyle=color;c.lineWidth=3;c.shadowColor=color;c.shadowBlur=handheld?0:9
  if(o.broken){
  let f=(p.time-o.at)*2
  if(f<1)for(let i=0;i<26;i++)rect(x+i*w/26,y+f*f*(60+i%6*23),8,6,color)
@@ -198,7 +202,7 @@ function paint(p){
  let weak=o.type==='weak'
  if(o.timer>=.77)continue
  if(o.timer)y+=Math.sin(55*o.timer)*o.timer*6
- for(let a=0;a<w;a+=340){let width=Math.min(340,w-a);c.drawImage(beam,52,weak?833:592,1432*width/340,weak?136:118,x+a,y-2,width+.4,weak?23:19)}
+ for(let a=0;a<w;a+=340){let width=Math.min(340,w-a);sprite(c,beam,52,weak?833:592,1432*width/340,weak?136:118,x+a,y-2,width+.4,weak?23:19)}
  if(weak)rect(x,y,w,2,'#ff8c62ac')
  }
  }
@@ -207,8 +211,8 @@ function paint(p){
  let x=X+(o.u-p.u)*s,y=610-o.h
  if(x>1390||x< -110)continue
  if(o.type==='rain'){fallingIron(c,p,o,x,beam);continue}
- if(o.type==='M'&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')c.drawImage(beam,173,20,454,470,x-47,y-85,94,88)
- if(o.type==='air')c.drawImage(beam,900,36,464,460,x-45,y-80,90,90)
+ if(o.type==='M'&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')sprite(c,beam,173,20,454,470,x-47,y-85,94,88)
+ if(o.type==='air')sprite(c,beam,900,36,464,460,x-45,y-80,90,90)
  if(o.type==='dash'&&!o.got)c.drawImage(dash,x-57,y-112,114,114)
  if(o.type!=='soul')continue
  let k=o.value===100?0:o.value===500?1:2,r=[26,30,35][k]
@@ -217,7 +221,7 @@ function paint(p){
  let f=(p.time-o.at)*5;if(f<1){c.save();c.globalAlpha=1-f;c.strokeStyle=['#95edff','#ffcb74','#ffb3ee'][k];c.lineWidth=3;c.beginPath();c.arc(x,y,13+f*25,0,7);c.stroke();c.restore()}continue
  }
  if((p.flight||p.magnet>p.u)&&x<X+290)y+=(Y-60-y)*clamp(1-(x-X-35)/255)
- c.drawImage(souls,k*724,0,724,724,x-r,y-r,2*r,2*r)
+ c.drawImage(souls,k*souls.height,0,souls.height,souls.height,x-r,y-r,2*r,2*r)
  }
  if(p.flight){
  for(let i=0;i<17;i++){
@@ -227,9 +231,9 @@ function paint(p){
  }
  c.save();c.translate(X+(p.route==="配魂中"?p.end*415:p.route?p.end*105:0),Y+(p.floor===null?0:Math.sin(p.time*42)*.9));c.rotate(p.pitch)
  c.globalAlpha=p.route&&p.route!=='配魂中'?clamp(1-p.end*3):p.hit?.38:p.immune&&Math.sin(p.time*24)>0?.58:1
- c.drawImage(bike,-98,-130,196,130);c.restore()
+ c.drawImage(rider||bike,-98,-130,196,130);c.restore()
  if(p.magnet>p.u){
- c.save();c.lineWidth=3;c.strokeStyle='#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
+ c.save();c.lineWidth=3;c.strokeStyle='#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=handheld?0:13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
  }
  if(p.hit){
  rect(0,0,1280,720,back&&f>0?'rgba(11,30,60,.22)':'#aa152337')
@@ -284,22 +288,23 @@ function paint(p){
  if(p.route==='配魂中'){music.volume=db.vol[0]*.55*(1-f);engine.volume=db.vol[1]*(.16+.35*f)}
  }
 }
-let ready=false
+let ready=false,homeFrame=-100
 function loop(ms){
  requestAnimationFrame(loop)
  if(!ready||dlg.open){last=0;return}
- if(mode==='home'){ride(ctx,images[0],images[db.records[12]?.route==='配魂中'?3:2],false,ms/1000);return}
+ if(mode==='home'){if(handheld&&ms-homeFrame<31)return;homeFrame=ms;ride(ctx,images[0],images[db.records[12]?.route==='配魂中'?3:2],false,ms/1000);return}
  if(mode!=='run'||locked)return
+ if(last&&!required)sampleFrame(ms-last)
  acc+=last?clamp((ms-last)/1000,0,.12):0;last=ms
  while(acc>=dt&&!required&&!dlg.open){guide();if(required||dlg.open)break;tick(p);acc-=dt}
  if(required||dlg.open)acc=0
  paint(p)
  if(p.route&&p.end>(p.route==='配魂中'?1.8:.78))result()
 }
-home();Promise.all(images.map(im=>im.decode())).then(()=>{ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
+home();Promise.all(images.map(im=>im.decode())).then(()=>{prepareArt();ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
 function charm(c,k,x,y,t){
  let color='#61d5ff',mark='渦'
- c.save();c.translate(x,y);c.shadowBlur=16;c.shadowColor=color;c.strokeStyle=color;c.fillStyle='#080e24ed';c.lineWidth=2.4
+ c.save();c.translate(x,y);c.shadowBlur=handheld?0:16;c.shadowColor=color;c.strokeStyle=color;c.fillStyle='#080e24ed';c.lineWidth=2.4
  c.beginPath()
  c.arc(0,0,32,0,Math.PI*2)
  c.fill();c.stroke()
@@ -374,16 +379,16 @@ function fallingIron(c,p,o,x,beam){
   c.fillStyle=g;c.fillRect(-38,90,76,landing-90)
   c.strokeStyle='#ff8e79';c.lineWidth=2;c.setLineDash([6,9])
   for(let dx of [-38,38]){c.beginPath();c.moveTo(dx,104);c.lineTo(dx,landing);c.stroke()}
-  c.setLineDash([]);c.fillStyle='#ff3c37';c.shadowColor='#fa2415';c.shadowBlur=10
+  c.setLineDash([]);c.fillStyle='#ff3c37';c.shadowColor='#fa2415';c.shadowBlur=handheld?0:10
   c.beginPath();c.ellipse(0,landing-4,46,6,0,0,Math.PI*2);c.fill()
   c.strokeStyle='#ffe2ae';c.lineWidth=5
   for(let i=0;i<2;i++){let u=landing-73+i*19+6*Math.cos(left*18);c.beginPath();c.moveTo(-16,u);c.lineTo(0,u+12);c.lineTo(16,u);c.stroke()}
   c.globalAlpha=1
  }
- c.shadowColor='#ff281a';c.shadowBlur=15
+ c.shadowColor='#ff281a';c.shadowBlur=handheld?0:15
  if(left<.53){
   if(left>0){let g=c.createLinearGradient(0,y-142,0,y);g.addColorStop(0,'#f4321200');g.addColorStop(1,'#ff4822bd');c.fillStyle=g;c.fillRect(-19,y-142,38,142)}
-  c.drawImage(beam,900,36,464,460,-45,y-45,90,90)
+  sprite(c,beam,900,36,464,460,-45,y-45,90,90)
   if(left<=0&&left>-.29){
    let f=-left/.29;c.globalAlpha=1-f;c.fillStyle='#ffbe70'
    for(let j=-6;j<=6;j++)c.fillRect(j*f*15,landing-4-(33+15*Math.sin(j*17))*4*f*(1-f),5,3)
