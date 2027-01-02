@@ -62,7 +62,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.21</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.23</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -80,7 +80,7 @@ function board(){
  const report=document.createElement('button')
  report.className='ledger'
  report.textContent=ssStatus()+'　｜　配魂業務の手引き'
- report.onclick=()=>panel('配魂業務の手引き','<div class="modes"><b>'+ssStatus()+'　／　最高評価点の合計 '+fmt(totalScore())+'</b><p>道に浮かぶ光は、行き場を失った魂の残滓（ざんし）です。<br>残滓を拾い集め、依頼人と一緒に門まで運ぶことで、配魂人としての評価が上がります。</p><p><b>配魂評価点</b><br>残滓ごとに回収点が異なります。障害物に触れたり道から落ちたりすると事故となり、その時点の配魂評価点が10％減ります。</p><p><b>業務評価</b>　満点に対する配魂評価点の割合が評価達成率です。<br><b>SS</b>　評価達成率97％以上・無事故<br><b>S</b>　評価達成率90％以上・事故2回以内<br>無事故で満点を収めると、SS に「✦ 完全配魂」が付きます。</p><p><b>配魂先</b>　配魂先によって、依頼人が迎える結末は異なります。No.01〜12では、どちらの門を選んでも評価は変わりません。依頼票には直近の配魂先と、これまでの最高評価・最高評価点が残ります。</p><p><b>信用度</b>　最初の12件の最高評価を、DからSSまで順に1〜6として合計します。信用度が12、30に達するたびに新たな依頼が4件届きます。12件すべての配魂を終え、信用度が48以上になると、最後の依頼が届きます。</p><p>すべての依頼で最高評価を得た配魂人の実績が記録されます。</p></div>',[['戻る',closePanel]],closePanel)
+ report.onclick=()=>panel('配魂業務の手引き','<div class="modes"><b>'+ssStatus()+'　／　最高評価点の合計 '+fmt(totalScore())+'</b><p>道に浮かぶ光は、行き場を失った魂の残滓です。<br>残滓を拾い集め、依頼人と一緒に門まで運ぶことで、配魂人としての評価が上がります。</p><p><b>配魂評価点</b><br>残滓ごとに回収点が異なります。障害物に触れたり道から落ちたりすると事故となり、配魂評価点が下がります。</p><p><b>業務評価</b>　満点に対する配魂評価点の割合が評価達成率です。<br><b>SS</b>　評価達成率97％以上・無事故<br><b>S</b>　評価達成率90％以上・事故2回以内<br>無事故で満点を収めると、SS に「✦ 完全配魂」が付きます。</p><p><b>配魂先</b>　配魂先によって、依頼人が迎える結末は異なります。No.01〜12では、どちらの門を選んでも評価は変わりません。依頼票には直近の配魂先と、これまでの最高評価・最高評価点が残ります。</p><p><b>信用度</b>　最初の12件の最高評価を、DからSSまで順に1〜6として合計します。信用度が12、30に達するたびに新たな依頼が4件届きます。12件すべての配魂を終え、信用度が48以上になると、最後の依頼が届きます。</p><p>すべての依頼で最高評価を得た配魂人の実績が記録されます。</p></div>',[['戻る',closePanel]],closePanel)
  $('hint').after(report)
 }
 // Locked to 配魂人_死神くん収録台本.xlsx. Keep interface guidance separate.
@@ -104,7 +104,14 @@ function practice(){
  }]],board)
 }
 function controlsGuide(){
- panel('基本操作','<div class="modes"><b>ジャンプ</b>　タップ・左クリック・Space・↑<br>空中でもう一度押すと2段ジャンプ。<hr><b>降下</b>　下フリック・右クリック・↓<br>空中から急降下。足場の上からは下の道へ。<hr><b>一時停止</b>　右上のⅡ・Esc</div><p>道に浮かぶ光が、踏み切りや着地の目印です。<br>最初の4課題は「今！」の合図で操作しよう。</p>',[['練習開始',()=>{db.intro=true;save();begin(-1)}],['一覧へ戻る',board]],board)
+ const icon=body=>'<svg aria-hidden="true" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">'+body+'</svg>'
+ const finger='<path d="M14 32 6 21Q6 17 10 19L14 23V10a2.5 2.5 0 0 1 5 0v8l8 2q3 1 2 6l-2 6Z" fill="#233c51"/>'
+ const touch=down=>icon((down?'<path d="M29 3v13m-5-5 5 5 5-5"/>':'<circle cx="16.5" cy="10" r="8"/>')+finger)
+ const mouse=right=>icon('<rect x="7" y="2" width="22" height="32" rx="11"/><path d="M7 15h22M18 2v13"/><path fill="currentColor" d="'+(right?'M20 5q7 1 7 8h-7Z':'M16 5q-7 1-7 8h7Z')+'"/>')
+ const action=down=>'<figure><img width="920" height="384" src="images/guide/'+(down?'drop':'jump')+'.webp" alt="'+(down?'降下。足場から下の道へ。空中では急降下。':'ジャンプ。空中でもう一度押すと２段ジャンプ。')+'"><figcaption><span>'+touch(down)+(down?'下フリック':'タップ')+'</span><span>'+mouse(down)+(down?'右クリック':'左クリック')+'</span><span>'+(down?'<kbd>↓</kbd>':'<kbd>Space</kbd> <kbd>↑</kbd>')+'</span></figcaption></figure>'
+ const pauseHint='<div class="pauseHint">一時停止　右上の <kbd>Ⅱ</kbd> / <kbd>Esc</kbd></div>'
+ const hints='<div class="guideHints"><i aria-hidden="true"></i>残滓は踏み切りと着地の目印<span>最初の4課題は<b>「今！」</b>の合図で操作</span></div>'
+ panel('基本操作',pauseHint+'<div class="motions">'+action(false)+action(true)+'</div>'+hints,[['練習開始',()=>{db.intro=true;save();begin(-1)}],['一覧へ戻る',board]],board,'controls')
 }
 function begin(id,strict=false){
  if(id===0&&!db.records[12]){endlessMenu();return}
@@ -129,7 +136,7 @@ function pause(){
  let resume=()=>{closePanel();if(!required)play(engine)}
  panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>',[['再開',resume],['最初からやり直す',()=>begin(p.id,p.strict)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
-const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'道に浮かぶ光は、行き場を失った魂の残滓（ざんし）です。\n残滓を拾い集め、依頼人と一緒に門まで運ぶことで、配魂人としての評価が上がります。',loss:'障害物に触れたり道から落ちたりすると、連続回収が途切れ、配魂評価点が10％減ります。再出発から3.2秒間は加護に守られ、事故を防げます。薄く光る残滓は回収済みです。',gate:'上の門は天国、下の門は地獄。\n配魂先によって、依頼人が迎える結末は異なります。\nどちらを選んでも配魂評価点と業務評価は同じです。',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'最初の棘は1回だけジャンプ。降り際に青い矢印を取ると、鬼火の壁から先を一気に突破できます。自力で壁を越えるなら、早めに2段ジャンプ。'}
+const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'道に浮かぶ光は、行き場を失った魂の残滓です。\n残滓を拾い集め、依頼人と一緒に門まで運ぶことで、配魂人としての評価が上がります。',loss:'障害物に触れたり道から落ちたりすると、連続回収が途切れ、配魂評価点が下がります。\n再出発後は、しばらく加護に守られます。\n薄く光る残滓は回収済みです。',gate:'上の門は天国、下の門は地獄。\n配魂先によって、依頼人が迎える結末は異なります。\nどちらを選んでも配魂評価点と業務評価は同じです。',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'最初の棘は1回だけジャンプ。降り際に青い矢印を取ると、鬼火の壁から先を一気に突破できます。自力で壁を越えるなら、早めに2段ジャンプ。'}
 function hintKey(k){if(k==='M'||k==='dash')return 'v613_'+k;return ['B','T','P'].includes(k)?'hazard3_'+k:k}
 function lesson(k){return ['jump','double','down','dive'].includes(k)}
 function guide(){
