@@ -35,7 +35,7 @@ function spaceGuide(p){
 }
 function buildEndless(p){
  let a=2,bag=[],last='',level=-1
- const groups=[['thorn','gap','rain','weak','magnet'],['chains','seal','wide'],['fire','slit','dash'],['pair','high','storm']]
+ const groups=[['thorn','gap','rain','weak','magnet'],['chains','seal','wide'],['fire','slit','dash'],['pair','high','storm','liftDrop','stairsFire','glide']]
  p.extend=()=>{
   const cutoff=Math.min(p.safe,p.u-5)
   while(p.items.length&&p.items[0].u+p.items[0].len<cutoff)p.items.shift()
@@ -63,6 +63,10 @@ function buildEndless(p){
   let end=.875
   // Divide the original takeoff reward across a short group.
   cue(-.17,0,100)
+  if(['liftDrop','stairsFire','glide'].includes(pattern)){
+   end=skyPass(pattern,put,(t,d)=>p.plan.push([a+t,d]))
+   block.filter(o=>o.type==='soul').at(-1).value=500;p.total+=400
+  }else{
   const rise=!['dash','chains','wide','fire','high'].includes(pattern)
   if(rise)cue(.17,119,100)
   p.plan.push([a,1]);cue(0,0,rise?200:300)
@@ -103,6 +107,7 @@ function buildEndless(p){
    cue(end+.17,0,100)
    put('soul',end,0,0,reward).bonus=-100
   }else land(end,0,reward)
+  }
   block.sort((x,y)=>x.u-y.u)
   p.items.push(...block)
   // Item positions already include the block start. Add only the recovery gap.
@@ -121,7 +126,7 @@ function course(id){
  p.misses=0;p.picked=0;p.earned=0
  p.speed=()=>endless?400+400*clamp(p.time/100):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
  if(endless)return buildEndless(p)
- if(id>0)return spaceGuide(buildRoute(p))
+ if(id>0)return placeSkyPasses(spaceGuide(buildRoute(p)))
  function put(type,u,h=0,len=0,value=0){p.items.push({type,u,h,len,value});p.total+=value}
  function soul(u,h=0,v=100){put('soul',u,h,0,v)}
  function deck(u,h,len,weak=false){put(weak?'weak':'deck',u,h,len)}
@@ -179,7 +184,7 @@ function rainHeight(o,u){
  const q=clamp((u-o.u+o.lead+.53)/.53)
  return o.h+(710-o.h)*(1-q*q)
 }
-const hazards=new Set(['gap','thorn','air','rain','fire','chains','slit'])
+const hazards=new Set(['ember','gap','thorn','air','rain','fire','chains','slit'])
 // Rewind to solid road. A long airborne sequence may have no recent grounded sample.
 function recoverPoint(p){
  const lower=Math.max(p.safe,p.rewind?.from??-Infinity,p.u-1.45)
@@ -284,6 +289,11 @@ function tick(p){
  let sound=0,damage=barrier
  for(let o of near){
  let dx=(o.u-p.u)*speed
+ if(o.type==='halo'&&prev<o.u&&p.u>=o.u&&Math.abs(p.h-o.h)<78&&!p.flight){
+  p.v=Math.sqrt(4000*(380-p.h));p.n=1;p.floor=null;p.diving=false;p.diveAt=null;p.drop=0
+  o.flashAt=p.time;sfx(8)
+ }
+ if(o.type==='ember'&&Math.abs(dx)<49&&p.h<o.h+25&&p.h+(p.diving?76:98)>o.h-25)damage=true
  if(o.type==='M'&&!o.got&&Math.abs(dx)<45&&Math.abs(o.h-p.h)<87){
  o.got=true;p.pulled=0;sfx(12)
  p.magnet=p.u+4.5

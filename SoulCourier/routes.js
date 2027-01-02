@@ -17,6 +17,9 @@ const routes=[
  'H G S W B L E M F C D T P K A N S V B T E F P C K L N D T V S P K B F D T E V L S G R'
 ]
 const features={
+ halo:['飛翔の輪','一度跳んで金色の輪をくぐると、上の道へ跳ね上がります。降りる場所は残滓の並びが目印です。'],
+ glide:['飛翔の輪と鬼火','輪で跳ね上がったあと、残滓がもう一段上へ続くところでジャンプ。鬼火を越えたら、残滓を追って下の道へ。'],
+ stairsFire:['鬼火の列','赤い鬼火に触れると事故になります。残滓の並びに沿って上の足場へ跳び、下りの合図で降下しましょう。'],
  rain:['落下する鉄菱','赤い矢印は鉄菱の落下地点。地面に落ちた鉄菱も危険です。残滓を目印に、上を跳ぶか足場の下へ抜けよう。'],
  B:['垂れ鎖','赤い鎖に触れると被弾します。棘を跳び越えたら、降下して鎖の下をくぐろう。'],
  M:['魂寄せ','青い渦を取ると、上下に分かれた残滓もまとめて回収。4.5秒間は回避に集中しよう。'],
@@ -95,6 +98,12 @@ function buildRoute(p){
  if(rank>=8&&code==='B'&&(rank<=9||count%2===0))pattern='weave'
  if(rank>=10&&code==='K'&&count%2===1)pattern='weave'
  if(rank>=11&&code==='C')pattern='snap'
+ const sky=skySections[p.id]?.[i]
+ if(sky){
+  (p.sky??=[]).push([a,len,sky])
+  const lesson=sky==='lift'||sky==='liftDrop'?'halo':sky
+  if(features[lesson]&&!shown.has(lesson)){shown.add(lesson);p.hints.push([a-1.46,lesson])}
+ }
  switch(pattern){
  case 'snap':case 'weave':{
   const beat=(pattern==='snap'?1.02:1.06)+.045*v
@@ -232,6 +241,86 @@ function buildRoute(p){
  return p
 }
 
+
+const skySections={
+ 5:{10:'steps'},6:{9:'lift'},7:{8:'steps',14:'lift'},
+ 8:{8:'lift',17:'stairsFire'},9:{8:'lift',15:'stairsFire',19:'liftDrop'},
+ 10:{13:'glide',16:'stairsFire',20:'liftDrop'},
+ 11:{4:'stairsFire',13:'liftDrop',22:'glide',24:'stairsFire'},
+ 12:{5:'glide',7:'stairsFire',14:'liftDrop',17:'glide',23:'stairsFire'},
+ 13:{6:'stairsFire',15:'glide',20:'liftDrop',26:'stairsFire',30:'glide',37:'liftDrop'}
+}
+// Time offsets are measured from the first tap. The gaps between groups are intentional.
+function skyPass(kind,put,act){
+ const steps=kind==='steps'||kind==='stairsFire',high=kind==='glide'
+ const row=(...pairs)=>{for(const [t,h] of pairs)put('soul',t,h,0,100)}
+ const fire=(t,h,dy)=>{for(let i=0;i<3;i++)put('ember',t+i*.125,h+i*dy)}
+ act(0,1)
+ row([0,0],[.14,102],[.28,165])
+ if(steps){
+  put('gap',.28,0,1.42)
+  put('deck',.32,150,.95)
+  put('deck',1.26,300,1.1)
+  row([.65,150],[.8,150],[.95,150],[1.09,252],[1.23,315])
+  act(.95,1)
+  if(kind==='stairsFire')fire(1.25,90,55)
+  row([1.59,300],[1.74,300],[1.89,300])
+ }else{
+  put('halo',.43,180)
+  put('gap',.3,0,1.37)
+  put('deck',.96,high?420:300,1.35)
+  if(high){
+   act(.74,1)
+   row([.61,310],[.74,364],[.88,450],[1.23,420],[1.38,420],[1.53,420])
+   fire(.94,218,54)
+   put('ember',1.19,64);put('ember',1.19,187)
+  }else{
+   row([.61,310],[.76,368],[.91,379],[1.2,300],[1.36,300],[1.52,300])
+   if(kind==='liftDrop')fire(.86,100,46)
+  }
+ }
+ if(kind==='lift'){
+  act(1.63,-1)
+  row([1.8,218],[1.96,90],[2.11,0],[2.27,0])
+  put('chains',2.33,148,.32)
+  return 2.65
+ }
+ const down=steps?1.89:1.58,exit=down+(high ? .69 : .56)
+ put('deck',down+.07,150,.86)
+ act(down,-1);act(exit,-1)
+ row([down+.16,high?346:226],[exit-.14,150],[exit,150],[exit+.16,76],[exit+.32,0],[exit+.46,0])
+ if(kind==='steps')put('thorn',down+.4,300)
+ else fire(down+.35,high?475:410,-59)
+ put('chains',exit+.38,137,.23)
+ return exit+.61
+}
+// Preserve the previous section's total score, duration, and the approach to the next jump.
+function placeSkyPasses(p){
+ for(const [a,len,kind] of p.sky||[]){
+  const inside=u=>u>=a-.05&&u<a+len-.18
+  let points=0
+  p.items=p.items.filter(o=>{
+   if(!inside(o.u))return true
+   points+=o.value+(o.bonus||0);return false
+  })
+  p.plan=p.plan.filter(([u])=>!inside(u))
+  const group=[]
+  skyPass(kind,(type,t,h=0,len=0,value=0)=>{
+   const o={type,u:a+t,h,len,value}
+   p.items.push(o)
+   if(value)group.push(o)
+  },(t,d)=>p.plan.push([a+t,d]))
+  let units=points/100-group.length
+  const prize=group.find(o=>o.h>=300)
+  if(units>=4){prize.value=500;units-=4}
+  for(let j=0;j<units;j++){const m=group[Math.floor(j*group.length/units)];m.bonus=(m.bonus||0)+100}
+ }
+ if(p.sky){
+  p.items.sort((a,b)=>a.u-b.u)
+  p.plan.sort((a,b)=>a[0]-b[0])
+ }
+ return p
+}
 
 // Authored cues [120 Hz tick, height], short groups around inputs and touchdowns.
 const routeCues={
