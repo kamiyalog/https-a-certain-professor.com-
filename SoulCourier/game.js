@@ -33,12 +33,39 @@ function sfx(i){if(!db.vol[1]||bufferedSound(i,db.vol[1]*(i===10?.55:1)))return;
 const voiceFiles=[] // 01–03 jump, 04 hit, 05 fall, 06 restart, 07 finish
 let line
 function voice(i){if(!voiceFiles[i-1])return;line?.pause();line=new Audio(voiceFiles[i-1]);line.volume=db.vol[2];play(line)}
-function closePanel(){dlg.close();dlg.className='';dlg.innerHTML='';cancelAction=null;last=0}
+// One reusable player so later practice prompts can use the same audio element on mobile.
+const reaperAudio=new Audio()
+let reaperGain=null,reaperId='',resumeReaper=false
+function stopReaper(){
+ if(reaperId)reaperAudio.pause()
+ reaperId='';resumeReaper=false
+}
+function speakReaper(id){
+ if(!db.vol[2])return
+ reaperId=id
+ // On iOS the element volume may be read-only. Use the existing mobile audio context.
+ if(!reaperGain&&fxContext?.state==='running'&&fxContext.createMediaElementSource){
+  try{
+   const gain=fxContext.createGain()
+   gain.connect(fxContext.destination)
+   fxContext.createMediaElementSource(reaperAudio).connect(gain)
+   reaperGain=gain
+  }catch{}
+ }
+ if(reaperGain)reaperGain.gain.value=db.vol[2]
+ else reaperAudio.volume=db.vol[2]
+ reaperAudio.src='audio/voice/reaper/'+id.replace('SHI_','SHI1_')+'.mp3'
+ if(document.hidden)resumeReaper=true
+ else play(reaperAudio)
+}
+function closePanel(){stopReaper();dlg.close();dlg.className='';dlg.innerHTML='';cancelAction=null;last=0}
 function panel(title,body,actions,back,cls=''){
  closePanel();dlg.className='panel '+cls;dlg.innerHTML=(title?'<h2>'+title+'</h2>':'')+body
  let box=dlg.querySelector('article')||dlg,bar=document.createElement('div');box.append(bar)
  for(let [name,fn] of actions){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{sfx(name.includes('戻')?2:1);fn()};bar.append(b)}
  cancelAction=back;dlg.showModal()
+ const cue=body.match(/<p data-reaper="(SHI_00[1-8])">/)
+ if(cue)speakReaper(cue[1])
 }
 dlg.oncancel=e=>{e.preventDefault();if(dlg.className==='')closePanel();else cancelAction?.()}
 function ask(q,yes,no){panel('確認','<p>'+q+'</p>',[['はい',yes],['いいえ',no]],no)}
@@ -62,7 +89,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.23</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.24</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -94,7 +121,7 @@ const reaperScript=Object.freeze({
  "SHI_007": "……お前、よう初対面のやつ、地獄に送れるなあ。",
  "SHI_008": "ま、こんなもんや。あとは勝手にやっといて。"
 })
-function reaperLine(id){return '<p>「'+reaperScript[id]+'」</p>'}
+function reaperLine(id){return '<p data-reaper="'+id+'">「'+reaperScript[id]+'」</p>'}
 function guideNote(text){return '<div class="caption">配魂の手引き</div><p>'+text+'</p>'}
 const ghost='<img class=ghost src="images/guide/reaper.png">'
 function intro(){board();panel('死神くん',ghost+reaperLine('SHI_001'),[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
@@ -163,7 +190,15 @@ onkeydown=e=>{
  if(mode==='home'&&['ArrowUp','ArrowDown','Enter'].includes(e.code)){e.preventDefault();if(e.code==='Enter')main.querySelector('button.on').click();else select(selection+(e.code==='ArrowUp'?-1:1))}
  if(mode==='run'){if(e.code==='Escape'){e.preventDefault();pause()};if(['Space','ArrowDown','ArrowUp'].includes(e.code)){e.preventDefault();input(e.code==='ArrowDown'?-1:1)}}
 }
-document.onvisibilitychange=()=>{if(document.hidden){music.pause();if(mode==='run'&&!dlg.open)pause();engine.pause()}else if(enabled)play(music)}
+document.onvisibilitychange=()=>{
+ if(document.hidden){
+  music.pause();if(mode==='run'&&!dlg.open)pause();engine.pause()
+  if(reaperId&&!reaperAudio.ended){reaperAudio.pause();resumeReaper=true}
+ }else{
+  if(enabled)play(music)
+  if(resumeReaper&&dlg.open&&reaperId){resumeReaper=false;play(reaperAudio)}
+ }
+}
 const endings=['安らかに眠ってね…','絶対許さない。','ずっと、一緒だよ。']
 const fmt=x=>x.toLocaleString('en-US'),clock=t=>Math.floor(t/60)+'分'+String(Math.floor(t%60)).padStart(2,'0')+'秒'
 function post(s){window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(s+'\n#配魂人　#WEBブラウザゲーム\nhttps://note.com/mei_takanashi/n/n2be9d79c3a0b'),'_blank','noopener')}
