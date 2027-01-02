@@ -62,7 +62,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.16</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.17</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -167,6 +167,19 @@ function gradeRun(run){
  if(misses<=2&&score*100>=total*90)return 5
  return clamp(Math.floor(6*score/total),1,4)
 }
+// Finalize from the actual pickups, including runs from older course scripts
+// that do not maintain the live picked/earned counters.
+function tallyPickups(run){
+ let picked=0,earned=0,available=0
+ for(const o of run.items){
+  if(o.type!=='soul')continue
+  available++
+  if(!o.got)continue
+  picked++
+  earned+=o.value+(o.bonus||0)
+ }
+ run.picked=picked;run.available=available;run.earned=earned
+}
 function runStats(run){
  const rate=Math.floor(run.score*1000/run.total)/10
  const balance=run.earned===run.score?'回収点　'+fmt(run.earned):'回収点 '+fmt(run.earned)+'　減点 −'+fmt(run.earned-run.score)
@@ -181,6 +194,7 @@ function result(){
  let fresh=p.score>previous;db[field]=Math.max(p.score,previous);save();sfx(fresh?23:22)
  panel(p.strict?'一魂入魂':'エンドレス配魂',(p.missed?'<p>魂を取り逃しました</p>':'')+'<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db[field])+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post((p.strict?'一魂入魂　':'')+'SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0,p.strict)],['タイトルへ',home]],home);return
  }
+ tallyPickups(p)
  const perfect=p.score===p.total&&p.misses===0
  let pt=gradeRun(p),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
  let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'+runStats(p)+(perfect?'<div class=verdict>✦ PERFECT</div>':'')
@@ -335,7 +349,7 @@ function paint(p){
  let grad=c.createLinearGradient(0,0,0,122);grad.addColorStop(0,'#020617ed');grad.addColorStop(1,'transparent');rect(0,0,1280,122,grad)
  label('SCORE   '+fmt(p.score),32,49,29,undefined,'left')
  if(p.endless)label('♥ '.repeat(p.life),33,87,23,'#ff987f','left')
- if(!p.endless)label('回収　'+p.picked+' / '+p.available,32,85,22,'#a9e8f7','left')
+ if(!p.endless&&Number.isFinite(p.picked))label('回収　'+p.picked+' / '+p.available,32,85,22,'#a9e8f7','left')
  if(p.combo)label(p.combo+' COMBO',332,48,p.pulse>0?25:21,p.pulse>0?'#fff':'#bfe6ed')
  if(!p.endless){
  let ratio=clamp(p.u/p.T)
@@ -390,7 +404,15 @@ function loop(ms){
  while(acc>=dt&&!required&&!dlg.open){guide();if(required||dlg.open)break;tick(p);acc-=dt}
  if(required||dlg.open)acc=0
  paint(p)
- if(p.route&&p.end>(p.route==='配魂中'?1.8:.78))result()
+ if(p.route&&p.end>(p.route==='配魂中'?1.8:.78)){
+  try{result()}catch(error){
+   // Do not leave the player locked behind a completed fade.
+   console.error('配魂結果の表示に失敗しました',error)
+   locked=true
+   const exit=p.endless?home:board
+   panel('結果を表示できませんでした','<p>走行は終了しました。<br>再読み込みしてから、もう一度お試しください。</p>',[[p.endless?'タイトルへ':'掲示板へ',exit]],exit)
+  }
+ }
 }
 home();Promise.all(images.map(im=>im.decode())).then(()=>{prepareArt();ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
 // Use simulation time so pause freezes the cue and short drops still register.

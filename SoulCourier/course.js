@@ -118,7 +118,7 @@ function course(id){
  let endless=id===0,cat=id===13,practice=id===-1,T=endless?Infinity:practice?60:times[id]
  let p={id,T,endless,cat,practice,u:0,far:0,time:0,h:0,v:0,n:0,floor:0,safe:0,life:3,score:0,total:0,combo:0,max:0,immune:0,hit:0,flight:0,pitch:0,pulse:0,flash:0,items:[],next:0,plan:[],hints:[],route:'',end:0}
  if(!endless)p.u=p.safe=-1.8
- p.misses=0
+ p.misses=0;p.picked=0;p.earned=0
  p.speed=()=>endless?400+400*clamp(p.time/100):practice?400:cat?475+215*clamp(Math.min((p.u-8)/101,(p.T-p.u)/15)):400+24*(id-1)
  if(endless)return buildEndless(p)
  if(id>0)return spaceGuide(buildRoute(p))
@@ -203,7 +203,9 @@ function recoverPoint(p){
 }
 function collect(p,o){
  if(o.remote&&p.magnet>p.u){p.pulled=(p.pulled||0)+1;p.pullAt=p.time}
- o.got=true;o.at=p.time;p.score+=o.value+(o.bonus||0);p.max=Math.max(p.max,++p.combo)
+ const points=o.value+(o.bonus||0)
+ p.picked++;p.earned+=points
+ o.got=true;o.at=p.time;p.score+=points;p.max=Math.max(p.max,++p.combo)
  if([10,30,50,100].includes(p.combo))p.pulse=.3
 }
 function tick(p){
