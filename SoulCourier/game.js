@@ -63,7 +63,7 @@ function panel(title,body,actions,back,cls=''){
  closePanel();dlg.className='panel '+cls;dlg.innerHTML=(title?'<h2>'+title+'</h2>':'')+body
  let box=dlg.querySelector('article')||dlg,bar=document.createElement('div');box.append(bar)
  for(let [name,fn] of actions){let b=document.createElement('button');b.textContent=name;b.onclick=()=>{sfx(name.includes('戻')?2:1);fn()};bar.append(b)}
- cancelAction=back;dlg.showModal()
+ cancelAction=back;dlg.showModal();dlg.scrollTop=0
  const cue=body.match(/<p data-reaper="(SHI_00[1-8])">/)
  if(cue)speakReaper(cue[1])
 }
@@ -89,7 +89,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.24</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.25</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -127,7 +127,7 @@ const ghost='<img class=ghost src="images/guide/reaper.png">'
 function intro(){board();panel('死神くん',ghost+reaperLine('SHI_001'),[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
 function practice(){
  board();panel('練習依頼',ghost+reaperLine('SHI_002'),[['依頼票を開く',()=>{
- panel('練習依頼票　死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['基本操作を見る',controlsGuide],['一覧へ戻る',board]],board)
+ panel('練習依頼票　死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['基本操作を見る',controlsGuide],['一覧へ戻る',board]],board,'practiceCard')
  }]],board)
 }
 function controlsGuide(){

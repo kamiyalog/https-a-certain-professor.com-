@@ -103,3 +103,69 @@ body.board .ledger{color:#ffdda4;background:#131d31;border:1px solid #b69b68;pad
  .controls .guideHints{flex-wrap:wrap}
  .controls .guideHints span{flex-basis:100%;border:0;margin:0;padding:0}
 }
+
+/* Match Safari's visible height, even with the tab bar expanded. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body.home main h1{font-size:min(7.5vw,13.3dvh);white-space:nowrap}
+body.home main small{font-size:min(.95vw,1.69dvh)}
+body.home nav button{height:min(4.75vw,8.44dvh);font-size:min(1.58vw,2.8dvh);white-space:nowrap;padding:0}
+.paperHead,.paperBody{display:contents}
+@media(orientation:landscape) and (max-height:600px){
+ body.home main section{left:4%;width:37%;top:4%}
+ body.home main h1{font-size:min(8vw,14.2dvh);line-height:1.15}
+ body.home main small{font-size:min(1.35vw,2.4dvh);margin:1% 0 5%}
+ body.home nav button{height:min(6.25vw,11.1dvh);font-size:min(2.25vw,4dvh);letter-spacing:.08em}
+ body.home nav button.on:before{left:3%}
+ body.board{min-height:100dvh}
+ body.board main{padding:2dvh 0}
+ body.board header{font-size:clamp(12px,1.65vw,15px);gap:.7em;padding-bottom:.5em;margin-bottom:2dvh}
+ body.board header h1{font-size:1.35em;width:auto;letter-spacing:.08em}
+ body.board header strong{font-size:1.25em;white-space:nowrap}
+ body.board header button{padding:.5em .6em}
+ body.board #guideBtn{font-size:12px}
+ body.board #guideBtn img{width:2.8em;height:2.8em}
+ #detail.panel:not(.controls):not(.result){padding:clamp(7px,3dvh,20px) 2.5vw;font-size:clamp(13px,4.4dvh,17px);max-height:93dvh;overflow:auto}
+ #detail.panel:not(.controls) h2{font-size:1.24em;line-height:1.3;margin:0 0 .4em}
+ #detail.panel:not(.controls) p{line-height:1.45;margin:.46em 0}
+ #detail.panel:not(.controls) button{padding:.42em .95em;margin:.22em;min-height:34px}
+ #detail.panel.practiceCard p{margin:.28em 0;line-height:1.35}
+ #detail.panel.practiceCard p:nth-of-type(2){padding:.2em 0;border-block:1px solid #aa936855}
+ #detail.panel:has(>.ghost){width:min(94vw,780px)}
+ #detail.panel>.ghost{float:left;width:min(22vw,40dvh);height:min(22vw,40dvh);object-fit:contain;margin:0 1em 0 0}
+ #detail.panel:has(>.ghost) .history{font-size:.86em}
+ #detail.panel:has(>.ghost) .score{font-size:1.2em}
+ #detail.panel:has(>.ghost) .verdict{font-size:.86em}
+
+ /* Keep the dossier and its actions in view. Only the two narrative fields scroll. */
+ body.board #detail[open]:not(.panel){
+  display:grid;grid-template-columns:minmax(0,1fr) min(21vw,38dvh);
+  grid-template-rows:auto minmax(0,1fr) auto auto auto;
+  grid-template-areas:"head photo" "body photo" "dest photo" "status photo" "actions actions";
+  width:min(94vw,990px);height:94dvh;max-height:94dvh;max-width:96vw;
+  padding:clamp(6px,2.4dvh,15px) 1.8vw;gap:1.25dvh 2vw;
+  font-size:clamp(13px,min(1.95vw,4.65dvh),18px);line-height:1.32;
+  overflow:auto
+ }
+ #detail .paperHead{grid-area:head;display:flex;align-items:baseline;flex-wrap:wrap;gap:.12em .85em}
+ #detail .paperHead small{font-size:.8em;letter-spacing:.08em}
+ #detail .paperHead h2{font-size:1.25em;margin:0;white-space:nowrap}
+ #detail .paperHead span{font-size:.91em}
+ #detail .paperBody{grid-area:body;display:block;min-height:0;overflow:auto;padding-right:.4em;overscroll-behavior:contain}
+ #detail .paperBody h3{margin:0 0 .16em;letter-spacing:.12em}
+ #detail .paperBody p{line-height:1.46;margin:0}
+ #detail .paperBody p+h3{margin-top:.38em}
+ #detail .destination{grid-area:dest;margin:0!important;padding-top:.26em!important}
+ #detail #status{grid-area:status;margin:0;padding:.22em 0 0}
+ #detail #status:empty{display:none}
+ #detail .toolbar{grid-area:actions;flex-wrap:nowrap;padding:0;align-self:end}
+ #detail .toolbar button{min-height:35px;padding:.38em 1.1em}
+ #detail .photo{grid-area:photo;align-self:center;width:100%;margin:0;float:none;max-height:100%;min-height:0}
+ #detail .photo img{width:110%;margin-left:-5%}
+}
+@media(orientation:landscape) and (max-height:360px){
+ #detail .paperBody h3{float:left;border:0;margin:0 .65em 0 0;line-height:1.46}
+ #detail .paperBody p+h3{margin-top:0}
+ #detail .paperBody p:first-of-type{margin-bottom:.4em}
+ #detail .paperHead small{letter-spacing:0}
+ #detail .paperBody p{line-height:1.4}
+}
