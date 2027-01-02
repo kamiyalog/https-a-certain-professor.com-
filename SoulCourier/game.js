@@ -62,7 +62,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.14</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.16</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -80,14 +80,27 @@ function board(){
  const report=document.createElement('button')
  report.className='ledger'
  report.textContent=ssStatus()+'　｜　成績と配魂のしくみ'
- report.onclick=()=>panel('配魂の記録','<div class="modes"><b>'+ssStatus()+'　／　最高点合計 '+fmt(totalScore())+'</b><p>道に散った魂を拾い、依頼人を門まで送ろう。集めた魂の点数が SCORE になります。ミスすると、その時点の SCORE が10％減ります。</p><p><b>SS</b>　得点率97％以上・ノーミス<br><b>S</b>　得点率90％以上・ミス2回以内<br>満点ノーミスの SS には ✦ PERFECT が付きます。</p><p>No.01〜12 は門によって結末の絵と台詞が変わります。配魂先は直近の記録、評価と SCORE は最高記録を残します。門の選択で点数は変わりません。</p><p>最初の12件をすべて終え、最高評価の合計が48 P 以上になると最後の依頼が届きます。全 SS は達成記録です。</p></div>',[['戻る',closePanel]],closePanel)
+ report.onclick=()=>panel('配魂の記録','<div class="modes"><b>'+ssStatus()+'　／　最高点合計 '+fmt(totalScore())+'</b><p>道に散った魂を拾い、依頼人を門まで送ろう。魂ごとに点数が違います。回収点からミスの減点を引いたものが SCORE です。ミスすると、その時点の SCORE が10％減ります。</p><p><b>SS</b>　得点率97％以上・ノーミス<br><b>S</b>　得点率90％以上・ミス2回以内<br>満点ノーミスの SS には ✦ PERFECT が付きます。</p><p>No.01〜12 は門によって結末の絵と台詞が変わります。配魂先は直近の記録、評価と SCORE は最高記録を残します。門の選択で点数は変わりません。</p><p>最初の12件をすべて終え、最高評価の合計が48 P 以上になると最後の依頼が届きます。全 SS は達成記録です。</p></div>',[['戻る',closePanel]],closePanel)
  $('hint').after(report)
 }
+// Locked to 配魂人_死神くん収録台本.xlsx. Keep interface guidance separate.
+const reaperScript=Object.freeze({
+ "SHI_001": "……あー、新人さんか。説明、いる？",
+ "SHI_002": "……口で言うても、よう分からんやろ。ほな、俺、運んで。",
+ "SHI_003": "そこらへんに浮いとる魂、拾っとき。評価、上がるで。",
+ "SHI_004": "上が天国、下が地獄。どっちに送るかは、お前が決めたらええ。",
+ "SHI_005": "ああ、せや。どっちかの門は、ちゃんと通ってや。……後始末、俺やねん。",
+ "SHI_006": "……まぶしっ。やっぱ、ここ苦手やわ。",
+ "SHI_007": "……お前、よう初対面のやつ、地獄に送れるなあ。",
+ "SHI_008": "ま、こんなもんや。あとは勝手にやっといて。"
+})
+function reaperLine(id){return '<p>「'+reaperScript[id]+'」</p>'}
+function guideNote(text){return '<div class="caption">ゲームガイド</div><p>'+text+'</p>'}
 const ghost='<img class=ghost src="images/guide/reaper.png">'
-function intro(){board();panel('死神くん',ghost+'<p>「……あー、新人？　説明いる？」</p>',[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
+function intro(){board();panel('死神くん',ghost+reaperLine('SHI_001'),[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
 function practice(){
- board();panel('練習依頼',ghost+'<p>「……説明するだけじゃ分かんねぇだろ。俺を運べ」</p>',[['依頼票を開く',()=>{
- panel('死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['基本操作を見る',controlsGuide],['一覧へ戻る',board]],board)
+ board();panel('練習依頼',ghost+reaperLine('SHI_002'),[['依頼票を開く',()=>{
+ panel('練習依頼票　死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['基本操作を見る',controlsGuide],['一覧へ戻る',board]],board)
  }]],board)
 }
 function controlsGuide(){
@@ -96,7 +109,7 @@ function controlsGuide(){
 function begin(id,strict=false){
  if(id===0&&!db.records[12]){endlessMenu();return}
  showScene('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
- p=course(id);p.strict=id===0&&strict;ctx=surface($('road'));frameCount=slowFrames=sampleTime=maxDelay=rate=worst=0;required='';locked=false
+ p=course(id);p.available=p.endless?0:p.items.filter(o=>o.type==='soul').length;p.strict=id===0&&strict;ctx=surface($('road'));frameCount=slowFrames=sampleTime=maxDelay=rate=worst=0;required='';locked=false
  bgm(id===0?4:id===13?5:id<=4?2:id<=8?3:4);sfx(4);engine.currentTime=0;play(engine);sfx(5)
  $('pause').onclick=pause;let finger=null,c=$('road')
  c.oncontextmenu=e=>e.preventDefault()
@@ -116,7 +129,7 @@ function pause(){
  let resume=()=>{closePanel();if(!required)play(engine)}
  panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>'+stats(),[['再開',resume],['最初からやり直す',()=>begin(p.id,p.strict)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
-const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。近くの道から再開し、3.2秒間は無敵です。薄い魂は回収済みの目印です。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'最初の棘は1回だけジャンプ。降り際に青い矢印を取ると、鬼火の壁から先を一気に突破できます。自力で壁を越えるなら、早めに2段ジャンプ。'}
+const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'魂はジャンプや着地の目印です。\n魂ごとに点数が違い、回収点からミスの減点を引いたものが SCORE になります。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。近くの道から再開し、3.2秒間は無敵です。薄い魂は回収済みの目印です。',gate:'上の門は天国、下の門は地獄。\n門によって相手の最後のひと言が変わります。\nどちらを選んでも得点と評価は同じです。',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'最初の棘は1回だけジャンプ。降り際に青い矢印を取ると、鬼火の壁から先を一気に突破できます。自力で壁を越えるなら、早めに2段ジャンプ。'}
 function hintKey(k){if(k==='M'||k==='dash')return 'v613_'+k;return ['B','T','P'].includes(k)?'hazard3_'+k:k}
 function lesson(k){return ['jump','double','down','dive'].includes(k)}
 function guide(){
@@ -126,7 +139,11 @@ function guide(){
  if(lesson(k)){required=k;engine.pause()}
  else if(p.practice||!db.seen.includes(hintKey(k))){
  if(!p.practice){db.seen.push(hintKey(k));save()}
- engine.pause();panel(p.practice?'死神くん':features[k]?.[0]||(k==='dash'?'空中ダッシュ':'崩れる足場'),'<p>'+(features[k]?.[1]||tips[k])+'</p>',[['続ける',()=>{closePanel();play(engine)}]])
+ const id=p.practice&&({soul:'SHI_003',gate:'SHI_004',both:'SHI_005'})[k]
+ const note=features[k]?.[1]||tips[k]
+ const title=id?'死神くん':p.practice?'ゲームガイド':features[k]?.[0]||(k==='dash'?'空中ダッシュ':'崩れる足場')
+ const body=id?reaperLine(id)+(note?guideNote(note):''):'<p>'+note+'</p>'
+ engine.pause();panel(title,body,[['続ける',()=>{closePanel();play(engine)}]])
  }
 }
 function input(d){if(mode!=='run'||dlg.open||p.route)return
@@ -152,7 +169,9 @@ function gradeRun(run){
 }
 function runStats(run){
  const rate=Math.floor(run.score*1000/run.total)/10
- return '<div class="history"><span>得点率　'+rate.toFixed(1)+'%</span><span>ミス　'+run.misses+'回</span></div>'
+ const balance=run.earned===run.score?'回収点　'+fmt(run.earned):'回収点 '+fmt(run.earned)+'　減点 −'+fmt(run.earned-run.score)
+ return '<div class="history"><span>回収　'+run.picked+' / '+run.available+'</span><span>'+balance+'</span></div>'+
+ '<div class="history"><span>得点率　'+rate.toFixed(1)+'%</span><span>ミス　'+run.misses+'回</span></div>'
 }
 function result(){
  locked=true;engine.pause();$('pause').hidden=true
@@ -166,7 +185,7 @@ function result(){
  let pt=gradeRun(p),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
  let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'+runStats(p)+(perfect?'<div class=verdict>✦ PERFECT</div>':'')
  if(p.practice){
- panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
+ panel('練習配魂　'+dest,ghost+reaperLine(j?'SHI_007':'SHI_006')+score,[['次へ',()=>panel('練習完了',reaperLine('SHI_008')+guideNote('今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。'),[['掲示板へ',board]],board)]])
  return
  }
  const before=progress()
@@ -316,6 +335,7 @@ function paint(p){
  let grad=c.createLinearGradient(0,0,0,122);grad.addColorStop(0,'#020617ed');grad.addColorStop(1,'transparent');rect(0,0,1280,122,grad)
  label('SCORE   '+fmt(p.score),32,49,29,undefined,'left')
  if(p.endless)label('♥ '.repeat(p.life),33,87,23,'#ff987f','left')
+ if(!p.endless)label('回収　'+p.picked+' / '+p.available,32,85,22,'#a9e8f7','left')
  if(p.combo)label(p.combo+' COMBO',332,48,p.pulse>0?25:21,p.pulse>0?'#fff':'#bfe6ed')
  if(!p.endless){
  let ratio=clamp(p.u/p.T)
@@ -349,7 +369,7 @@ function paint(p){
   rect(X-52,Y+10,104,4,'#101929');rect(X-52,Y+10,104*clamp(p.immune/p.guard),4,'#91ebff')}
  label(p.endless?clock(p.time):p.practice?'練習依頼':'配魂依頼　'+data[p.id-1][0],1090,48,22)
  const next=p.practice&&p.hints[0],preview=next&&lesson(next[1])&&next[0]-p.u<.95
- let tip=required?'今！　'+tips[required]:preview?'まもなく　'+tips[next[1]]:p.u<0?'まもなく最初の魂':D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ　／　'+(p.cleared?p.cleared+' 個突破！':'無敵'):p.magnet>p.u?'魂寄せ　'+(p.magnet-p.u).toFixed(1)+' 秒'+(p.pulled&&p.time-p.pullAt<1.2?'　遠くの魂 ×'+p.pulled:''):p.strict?'一魂入魂　／　取り逃しで終了':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
+ let tip=required?'今！　'+tips[required]:preview?'まもなく　'+tips[next[1]]:p.u<0?'道に散った魂を拾おう':D<1220?(p.cat?'上の門は天国　／　下の門は地獄':'上は天国　／　下は地獄　　どちらへ送る？'):p.flight?'空中ダッシュ　／　'+(p.cleared?p.cleared+' 個突破！':'無敵'):p.magnet>p.u?'魂寄せ　'+(p.magnet-p.u).toFixed(1)+' 秒'+(p.pulled&&p.time-p.pullAt<1.2?'　遠くの魂 ×'+p.pulled:''):p.strict?'一魂入魂　／　取り逃しで終了':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
  if(tip&&!p.hit&&!returning&&!p.route&&(required||p.h<365)){
   rect(265,78,750,58,required?'#512919fa':'#04091ae0')
   label(tip,640,116,required?27:23,required?'#ffe199':'#fff5dc')
