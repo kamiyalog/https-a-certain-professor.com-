@@ -3,10 +3,10 @@ const $=id=>document.getElementById(id),main=document.querySelector('main'),dlg=
 const imgs=data.map(r=>'images/characters/'+r[0]+'/normal.png')
 const images=['background/night','background/dawn','player/scooter','player/scooter_cat','stage/obstacles','stage/gates','stage/souls','stage/dash'].map(path=>{let i=new Image;i.src='images/'+path+'.png';return i})
 let db,mode,p,ctx,last=0,acc=0,selection=0,locked=false,required='',cancelAction,stamp=0
-function blank(){return {game:key,records:Array(13).fill(null),best:0,vol:[.3,.3,1],seen:[],intro:false}}
+function blank(){return {game:key,records:Array(13).fill(null),best:0,strictBest:0,vol:[.3,.3,1],seen:[],intro:false}}
 function validate(d){
  let int=x=>Number.isSafeInteger(x)&&x>=0
- if(d.game!==key||!Array.isArray(d.records)||d.records.length!==13||!d.records.every((r,i)=>r===null||int(r.score)&&int(r.pt)&&r.pt>=1&&r.pt<=6&&['天国','地獄',i===12?'配魂中':'天国'].includes(r.route))||!int(d.best)||!Array.isArray(d.vol)||d.vol.length!==3||!d.vol.every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!Array.isArray(d.seen)||typeof d.intro!=='boolean')throw Error()
+ if(d.game!==key||!Array.isArray(d.records)||d.records.length!==13||!d.records.every((r,i)=>r===null||int(r.score)&&int(r.pt)&&r.pt>=1&&r.pt<=6&&['天国','地獄',i===12?'配魂中':'天国'].includes(r.route))||!int(d.best)||(d.strictBest!==undefined&&!int(d.strictBest))||!Array.isArray(d.vol)||d.vol.length!==3||!d.vol.every(x=>Number.isFinite(x)&&x>=0&&x<=1)||!Array.isArray(d.seen)||typeof d.intro!=='boolean')throw Error()
  return d
 }
 function notice(s){$('msg').textContent=s;clearTimeout(stamp);stamp=setTimeout(()=>$('msg').textContent='',3500)}
@@ -53,11 +53,23 @@ function showScene(m,html,css=''){
  if(m!=='run')bgm(1)
 }
 function select(i){selection=(i+6)%6;document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('on',selection===j))}
+function endlessMenu(){
+ if(!db.records[12]){
+  panel('エンドレス配魂','<p>最後の依頼（No.13）を完了すると、<br>2つのモードが開きます。</p>',[['戻る',closePanel]],closePanel)
+  return
+ }
+ panel('エンドレス配魂','<div class="modes"><b>通常　／　最高 '+fmt(db.best)+'</b><p>ライフは3つ。魂を逃しても続行できます。</p><b>一魂入魂　／　最高 '+fmt(db.strictBest||0)+'</b><p>ライフは3つ。魂を1つでも逃すと、その場で終了。<br>そこまでのスコアを競います。</p></div>',[['通常',()=>begin(0)],['一魂入魂',()=>begin(0,true)],['戻る',closePanel]],closePanel)
+}
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),()=>begin(0),settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.10</p>',[['戻る',closePanel]],closePanel)]
- '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.12</p>',[['戻る',closePanel]],closePanel)]
+ '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
+function ssStatus(){
+ const n=db.records.filter(r=>r?.pt===6).length
+ return (n===13?'全依頼 SS 達成':'SS')+'　'+n+' / 13'
+}
+function totalScore(){return db.records.reduce((sum,r)=>sum+(r?.score||0),0)}
 function board(){
  showScene('board',boardHTML,boardCSS)
  let button=document.createElement('button');button.id='guideBtn'
@@ -65,49 +77,61 @@ function board(){
  button.title='チュートリアルをもう一度見る';button.onclick=()=>{sfx(1);intro()}
  main.querySelector('h1').after(button)
  $('back').onclick=home;$('save').onclick=dump;draw()
+ const report=document.createElement('button')
+ report.className='ledger'
+ report.textContent=ssStatus()+'　｜　成績と配魂のしくみ'
+ report.onclick=()=>panel('配魂の記録','<div class="modes"><b>'+ssStatus()+'　／　最高点合計 '+fmt(totalScore())+'</b><p>道に散った魂を拾い、依頼人を門まで送ろう。集めた魂の点数が SCORE になり、満点で SS。ノーミスで満点なら PERFECT も表示されます。</p><p>No.01〜12 は門によって結末の絵と台詞が変わります。配魂先は直近の記録、評価と SCORE は最高記録を残します。門の選択で点数は変わりません。</p><p>最初の12件をすべて終え、最高評価の合計が48 P 以上になると最後の依頼が届きます。全 SS は達成記録です。</p></div>',[['戻る',closePanel]],closePanel)
+ $('hint').after(report)
 }
 const ghost='<img class=ghost src="images/guide/reaper.png">'
 function intro(){board();panel('死神くん',ghost+'<p>「……あー、新人？　説明いる？」</p>',[['説明を聞く',practice],['スキップ',()=>{db.intro=true;save();closePanel()}]])}
 function practice(){
  board();panel('練習依頼',ghost+'<p>「……説明するだけじゃ分かんねぇだろ。俺を運べ」</p>',[['依頼票を開く',()=>{
- panel('死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['配魂開始',()=>{db.intro=true;save();begin(-1)}],['一覧へ戻る',board]],board)
+ panel('死神くん','<p>享年　不明　／　死因　不明</p><p>経歴　配魂の案内役<br>特記事項　今回の練習相手</p><p>依頼票の経歴や特記事項を読んで、<br>どちらに送るか考えよう。</p>',[['基本操作を見る',controlsGuide],['一覧へ戻る',board]],board)
  }]],board)
 }
-function begin(id){
+function controlsGuide(){
+ panel('基本操作','<div class="modes"><b>ジャンプ</b>　タップ・左クリック・Space・↑<br>空中でもう一度押すと2段ジャンプ。<hr><b>降下</b>　下フリック・右クリック・↓<br>空中から急降下。足場の上からは下の道へ。<hr><b>一時停止</b>　右上のⅡ・Esc</div><p>魂は操作の目印。集めた分がスコアになります。<br>最初の4課題は「今！」の合図で操作しよう。</p>',[['練習開始',()=>{db.intro=true;save();begin(-1)}],['一覧へ戻る',board]],board)
+}
+function begin(id,strict=false){
+ if(id===0&&!db.records[12]){endlessMenu();return}
  showScene('run','<canvas id=road width=1280 height=720></canvas><button id=pause aria-label="一時停止">Ⅱ</button>')
- p=course(id);ctx=surface($('road'));frameCount=slowFrames=sampleTime=maxDelay=rate=worst=0;required='';locked=false
+ p=course(id);p.strict=id===0&&strict;ctx=surface($('road'));frameCount=slowFrames=sampleTime=maxDelay=rate=worst=0;required='';locked=false
  bgm(id===0?4:id===13?5:id<=4?2:id<=8?3:4);sfx(4);engine.currentTime=0;play(engine);sfx(5)
  $('pause').onclick=pause;let finger=null,c=$('road')
  c.oncontextmenu=e=>e.preventDefault()
- c.onpointerdown=e=>{if(e.pointerType==='mouse')input(e.button===2?-1:1);else{finger=e.clientY;c.setPointerCapture(e.pointerId)}}
- c.onpointerup=e=>{if(finger!==null)input(e.clientY-finger>19?-1:1);finger=null};c.onpointercancel=()=>finger=null
+ c.onpointerdown=e=>{if(e.pointerType==='mouse')input(e.button===2?-1:1);else{finger={y:e.clientY,id:e.pointerId};c.setPointerCapture(e.pointerId)}}
+ c.onpointermove=e=>{
+  if(finger&&e.pointerId===finger.id&&e.clientY-finger.y>=14){finger=null;input(-1)}
+ }
+ c.onpointerup=e=>{
+  if(finger&&e.pointerId===finger.id){input(e.clientY-finger.y>=14?-1:1);finger=null}
+ }
+ c.onpointercancel=()=>finger=null
  if(p.practice)p.hints.push([14,'soul'],[24,'loss'],[55,'gate'],[56,'both'])
 }
 function pause(){
  if(mode!=='run'||p.route)return
  engine.pause();line?.pause()
- let resume=()=>{closePanel();play(engine)}
- panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>'+stats(),[['再開',resume],['最初からやり直す',()=>begin(p.id)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
+ let resume=()=>{closePanel();if(!required)play(engine)}
+ panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>'+stats(),[['再開',resume],['最初からやり直す',()=>begin(p.id,p.strict)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
-const tips={jump:'棘の手前でジャンプ　／　タップ・Space・↑',double:'もう一度ジャンプして上段へ',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。直前の安全な場所から再開します。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、周囲の魂を自動で回収します。'}
-function hintKey(k){return ['B','T','P'].includes(k)?'hazard3_'+k:k}
+const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。近くの道から再開し、3.2秒間は無敵です。薄い魂は回収済みの目印です。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、着地後も2秒間、魂を引き寄せます。'}
+function hintKey(k){if(k==='M'||k==='dash')return 'v611_'+k;return ['B','T','P'].includes(k)?'hazard3_'+k:k}
+function lesson(k){return ['jump','double','down','dive'].includes(k)}
 function guide(){
  if(p.hit)return
  let h=p.hints[0];if(!h||p.u<h[0]-1e-6)return
- let [at,k]=p.hints.shift()
- if(['jump','double','down','dive'].includes(k)){
- required='jump'
- if(k==='double')p.hints.unshift([at+.38,'second'])
- if(k==='down')p.hints.unshift([at+1.52,'lower'])
- if(k==='dive')p.hints.unshift([at+.55,'fast'])
- }else if(['second','lower','fast'].includes(k))required={second:'double',lower:'down',fast:'dive'}[k]
+ let [,k]=p.hints.shift()
+ if(lesson(k)){required=k;engine.pause()}
  else if(p.practice||!db.seen.includes(hintKey(k))){
  if(!p.practice){db.seen.push(hintKey(k));save()}
  engine.pause();panel(p.practice?'死神くん':features[k]?.[0]||(k==='dash'?'空中ダッシュ':'崩れる足場'),'<p>'+(features[k]?.[1]||tips[k])+'</p>',[['続ける',()=>{closePanel();play(engine)}]])
  }
 }
 function input(d){if(mode!=='run'||dlg.open||p.route)return
- if(required){if((d>0)!==['jump','double'].includes(required))return;required='';last=0}
+ if(p.practice&&!required&&p.hints.length&&lesson(p.hints[0][1]))return
+ if(required){if((d>0)!==['jump','double'].includes(required))return;required='';last=0;play(engine)}
  act(p,d)
 }
 onkeydown=e=>{
@@ -123,8 +147,9 @@ function result(){
  locked=true;engine.pause();$('pause').hidden=true
  let i=p.id-1,dest=p.route,j=dest==='天国'?0:dest==='地獄'?1:2
  if(p.endless){
- let fresh=p.score>db.best;db.best=Math.max(p.score,db.best);save();sfx(fresh?23:22)
- panel('エンドレス配魂','<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db.best)+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post('SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0)],['タイトルへ',home]],home);return
+ const field=p.strict?'strictBest':'best',previous=db[field]||0
+ let fresh=p.score>previous;db[field]=Math.max(p.score,previous);save();sfx(fresh?23:22)
+ panel(p.strict?'一魂入魂':'エンドレス配魂',(p.missed?'<p>魂を取り逃しました</p>':'')+'<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db[field])+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post((p.strict?'一魂入魂　':'')+'SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0,p.strict)],['タイトルへ',home]],home);return
  }
  let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
  let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'
@@ -135,13 +160,13 @@ function result(){
  const before=progress()
  db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:5,previousScore:old?.course===5?old.previousScore:old?.score};save()
  const after=progress(),gain=after.p-before.p
- const unlocked=after.extra&&!before.extra?'最後の依頼が届きました':before.p<30&&after.p>=30?'依頼 09〜12 を解放しました':before.p<12&&after.p>=12?'依頼 05〜08 を解放しました':''
+ const unlocked=p.cat&&!old?'エンドレス配魂の2モードを解放しました':after.extra&&!before.extra?'最後の依頼が届きました':before.p<30&&after.p>=30?'依頼 09〜12 を解放しました':before.p<12&&after.p>=12?'依頼 05〜08 を解放しました':''
  const record=!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':'配魂完了'
  score=`<div class="receipt">
- <div class="verdict ${record==='NEW RECORD'?'updated':''}">${record}</div>
+ <div class="verdict ${record==='NEW RECORD'?'updated':''}">${record}${pt===6&&!p.misses?'　✦ PERFECT':''}</div>
  <div class="tally"><span>SCORE</span><strong>${fmt(p.score)}</strong><b>${grades[pt]}</b></div>
  <div class="history"><span>最高 SCORE　${fmt(db.records[i].score)}</span><span>最高評価　${grades[best]}</span></div>
- ${p.cat?'':`<div class="history"><span>合計　${after.p} P</span><span>${gain?'＋'+gain+' P 獲得':'ポイント変動なし'}</span></div>`}
+ ${p.cat?'<div class="history"><span>全13件の最高点合計　'+fmt(totalScore())+'</span><span>'+ssStatus()+'</span></div>':`<div class="history"><span>合計　${after.p} P</span><span>${gain?'＋'+gain+' P 獲得':'ポイント変動なし'}</span></div>`}
  ${unlocked?'<div class="arrival">'+unlocked+'</div>':''}</div>`
  if(p.cat){
  mode='ending';let art=new Image;art.className='endart';art.src='images/ending/'+['heaven','hell','together'][j]+'.png'
@@ -222,6 +247,9 @@ function paint(p){
  let k=o.value===100?0:o.value===500?1:2,r=[26,30,35][k]
  y-=58+Math.sin(p.time*4+o.u*2)*3
  if(o.got){
+ if((back||returning||p.immune>0)&&p.rewind&&o.u>=p.rewind.to-.12&&o.u<=p.rewind.from+.2&&x>=X-36){
+  c.save();c.globalAlpha=.4;c.drawImage(souls,k*souls.height,0,souls.height,souls.height,x-r,y-r,2*r,2*r);c.restore();continue
+ }
  let f=(p.time-o.at)*5;if(f<1){c.save();c.globalAlpha=1-f;c.strokeStyle=['#95edff','#ffcb74','#ffb3ee'][k];c.lineWidth=3;c.beginPath();c.arc(x,y,13+f*25,0,7);c.stroke();c.restore()}continue
  }
  if((p.flight||p.magnet>p.u)&&x<X+290)y+=(Y-60-y)*clamp(1-(x-X-35)/255)
@@ -233,10 +261,11 @@ function paint(p){
  let grad=c.createLinearGradient(X-240,y,X-43,y);grad.addColorStop(0,'transparent');grad.addColorStop(1,'#85eeff');rect(X-58-length,y,length,2.5,grad)
  }
  }
+ if(p.diveAt!=null&&!p.route&&!p.hit&&!p.flight)drawDive(c,p,X,Y)
  c.save();c.translate(X+(p.route==="配魂中"?p.end*415:p.route?p.end*105:0),Y+(p.floor===null?0:Math.sin(p.time*42)*.9));c.rotate(p.pitch)
  c.globalAlpha=p.route&&p.route!=='配魂中'?clamp(1-p.end*3):p.hit?.38:p.immune&&Math.sin(p.time*24)>0?.58:1
  c.drawImage(rider||bike,-98,-130,196,130);c.restore()
- if(p.magnet>p.u){
+ if(p.magnet>p.u&&!p.flight){
  c.save();c.lineWidth=3;c.strokeStyle='#63dfff';c.shadowColor=c.strokeStyle;c.shadowBlur=handheld?0:13;c.beginPath();c.ellipse(X,Y-67,94,78,0,0,Math.PI*2);c.stroke();c.restore()
  }
  if(p.hit){
@@ -283,10 +312,16 @@ function paint(p){
   }
   c.restore()
  }
- if(p.immune>0){rect(X-52,Y+10,104,4,'#101929');rect(X-52,Y+10,104*clamp(p.immune/1.85),4,'#91ebff')}
+ if(p.immune>0&&!p.hit){
+  label('無敵 '+p.immune.toFixed(1)+' 秒',111,133,20,'#a9edff')
+  rect(X-52,Y+10,104,4,'#101929');rect(X-52,Y+10,104*clamp(p.immune/p.guard),4,'#91ebff')}
  label(p.endless?clock(p.time):p.practice?'練習依頼':'配魂依頼　'+data[p.id-1][0],1090,48,22)
- let tip=required?tips[required]:D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
- if(tip&&!p.hit&&!returning&&!p.route&&p.h<365){rect(334,78,612,52,'#04091ae0');label(tip,640,113,23)}
+ const next=p.practice&&p.hints[0],preview=next&&lesson(next[1])&&next[0]-p.u<.95
+ let tip=required?'今！　'+tips[required]:preview?'まもなく　'+tips[next[1]]:p.u<0?'まもなく最初の魂':D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ':p.magnet>p.u?'魂寄せ　'+(p.magnet-p.u).toFixed(1)+' 秒':p.strict?'一魂入魂　／　取り逃しで終了':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
+ if(tip&&!p.hit&&!returning&&!p.route&&(required||p.h<365)){
+  rect(265,78,750,58,required?'#512919fa':'#04091ae0')
+  label(tip,640,116,required?27:23,required?'#ffe199':'#fff5dc')
+ }
  if(p.route&&p.route!=='終了'){
  let f=clamp(p.end/(p.route==='配魂中'?1.75:.62));rect(0,0,1280,720,p.route==='天国'?'rgba(255,250,238,'+f+')':'rgba(0,0,0,'+f+')')
  if(p.route==='配魂中'){music.volume=db.vol[0]*.55*(1-f);engine.volume=db.vol[1]*(.16+.35*f)}
@@ -306,6 +341,33 @@ function loop(ms){
  if(p.route&&p.end>(p.route==='配魂中'?1.8:.78))result()
 }
 home();Promise.all(images.map(im=>im.decode())).then(()=>{prepareArt();ready=true;requestAnimationFrame(loop)}).catch(()=>notice('画像を読み込めません。ZIPを展開してから開いてください。'))
+// Use simulation time so pause freezes the cue and short drops still register.
+function drawDive(c,p,x,y){
+ const age=p.time-p.diveAt
+ const fade=p.diveLand==null?1:clamp(1-(p.time-Math.max(p.diveLand,p.diveAt+.12))/.14)
+ if(!fade)return
+ c.save()
+ c.translate(x,y)
+ c.globalAlpha=.78*fade
+ c.fillStyle='#88edff'
+ c.beginPath()
+ for(let i=0;i<6;i++){
+  const dx=(i-2.5)*31, bottom=-68-((age*530+i*47)%92)
+  c.moveTo(dx-3,bottom);c.lineTo(dx,bottom-58-12*(i%3));c.lineTo(dx+3,bottom);c.closePath()
+ }
+ c.fill()
+ // Keep the two arrowheads behind the rear wheel, clear of the road ahead.
+ c.lineJoin='round';c.lineCap='round'
+ c.globalAlpha=fade
+ c.beginPath()
+ for(let i=0;i<2;i++){
+  const dy=-108+31*clamp(age/.18)+i*19
+  c.moveTo(-137,dy);c.lineTo(-121,dy+12);c.lineTo(-105,dy)
+ }
+ c.lineWidth=10;c.strokeStyle='#06263f';c.stroke()
+ c.lineWidth=5;c.strokeStyle='#a0f6ff';c.stroke()
+ c.restore()
+}
 function charm(c,k,x,y,t){
  let color='#61d5ff',mark='渦'
  c.save();c.translate(x,y);c.shadowBlur=handheld?0:16;c.shadowColor=color;c.strokeStyle=color;c.fillStyle='#080e24ed';c.lineWidth=2.4
@@ -376,7 +438,7 @@ function drawTrap(c,type,x,w,t){
 // The warning, impact and hitbox share course time so pausing and retrying remain deterministic.
 function fallingIron(c,p,o,x,beam){
  const before=o.u-p.u,landing=610-o.h
- if(before>1.38||before<-.55)return
+ if(before>1.65||before<-.55)return
  const left=before-o.lead,h=rainHeight(o,p.u),y=610-h-38
  c.save();c.translate(x,0)
  if(left>0){
