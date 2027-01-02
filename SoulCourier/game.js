@@ -62,7 +62,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.12</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.13</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -116,8 +116,8 @@ function pause(){
  let resume=()=>{closePanel();if(!required)play(engine)}
  panel('一時停止','<p>タップ・Space・↑　ジャンプ（空中でもう一度）<br>下フリック・右クリック・↓　降下</p>'+stats(),[['再開',resume],['最初からやり直す',()=>begin(p.id,p.strict)],['オプション',settings],['配魂を中断する',()=>ask('今回の走行を中断しますか？',p.endless?home:board,pause)]],resume)
 }
-const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。近くの道から再開し、3.2秒間は無敵です。薄い魂は回収済みの目印です。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'青い二重矢印で空中ダッシュ。障害物をすり抜け、着地後も2秒間、魂を引き寄せます。'}
-function hintKey(k){if(k==='M'||k==='dash')return 'v611_'+k;return ['B','T','P'].includes(k)?'hazard3_'+k:k}
+const tips={jump:'ジャンプ　／　タップ・左クリック・Space・↑',double:'もう一度ジャンプ　／　タップ・Space・↑',down:'下段へ降下　／　下フリック・右クリック・↓',dive:'空中から急降下　／　下フリック・右クリック・↓',soul:'「浮いてる魂、拾っとけよ。評価上がるから」\n取り逃してもコンボは続きます。',loss:'被弾・落下でコンボが途切れ、現在のSCOREの10％を失います。近くの道から再開し、3.2秒間は無敵です。薄い魂は回収済みの目印です。',gate:'「上が天国、下が地獄。どっちに送るかはお前が決めろ」',both:'「ああ、そうだ。必ずどっちかの門は通れよ。……後処理、面倒なんだよ」',weak:'赤くひび割れた足場は、乗ってしばらくすると崩れます。',dash:'最初の棘は1回だけジャンプ。降り際に青い矢印を取ると、鬼火の壁から先を一気に突破できます。自力で壁を越えるなら、早めに2段ジャンプ。'}
+function hintKey(k){if(k==='M'||k==='dash')return 'v613_'+k;return ['B','T','P'].includes(k)?'hazard3_'+k:k}
 function lesson(k){return ['jump','double','down','dive'].includes(k)}
 function guide(){
  if(p.hit)return
@@ -242,7 +242,10 @@ function paint(p){
  if(o.type==='rain'){fallingIron(c,p,o,x,beam);continue}
  if(o.type==='M'&&!o.got)charm(c,o.type,x,y-58,p.time);if(o.type==='thorn')sprite(c,beam,173,20,454,470,x-47,y-85,94,88)
  if(o.type==='air')sprite(c,beam,900,36,464,460,x-45,y-80,90,90)
- if(o.type==='dash'&&!o.got)c.drawImage(dash,x-57,y-112,114,114)
+ if(o.type==='dash'&&!o.got){
+  c.drawImage(dash,x-57,y-112,114,114)
+  if(x>X+120){rect(x-56,y-151,112,30,'#071d34e8');label('DASH',x,y-129,20,'#a0f6ff')}
+ }
  if(o.type!=='soul')continue
  let k=o.value===100?0:o.value===500?1:2,r=[26,30,35][k]
  y-=58+Math.sin(p.time*4+o.u*2)*3
@@ -252,7 +255,11 @@ function paint(p){
  }
  let f=(p.time-o.at)*5;if(f<1){c.save();c.globalAlpha=1-f;c.strokeStyle=['#95edff','#ffcb74','#ffb3ee'][k];c.lineWidth=3;c.beginPath();c.arc(x,y,13+f*25,0,7);c.stroke();c.restore()}continue
  }
- if((p.flight||p.magnet>p.u)&&x<X+290)y+=(Y-60-y)*clamp(1-(x-X-35)/255)
+ if(p.flight||p.magnet>p.u){
+  const reach=o.remote?430:290
+  const pull=clamp((reach-x+X)/(reach-75))
+  y+=(Y-60-y)*pull*pull
+ }
  c.drawImage(souls,k*souls.height,0,souls.height,souls.height,x-r,y-r,2*r,2*r)
  }
  if(p.flight){
@@ -260,6 +267,18 @@ function paint(p){
  let length=100+110*Math.sin(i*45+p.time*26),y=Y-24-i*1.8
  let grad=c.createLinearGradient(X-240,y,X-43,y);grad.addColorStop(0,'transparent');grad.addColorStop(1,'#85eeff');rect(X-58-length,y,length,2.5,grad)
  }
+ }
+ if(p.flight){
+  // A short ripple on each obstacle crossed, behind the rider.
+  const pulse=clamp(1-(p.time-(p.breakAt??-1))/.26)
+  c.save();c.translate(X,Y-64)
+  c.strokeStyle='#91efff';c.lineWidth=3;c.globalAlpha=.6
+  c.beginPath();c.ellipse(0,0,111,81,0,0,Math.PI*2);c.stroke()
+  if(pulse>0){
+   c.globalAlpha=pulse;c.lineWidth=3+5*pulse;c.strokeStyle='#e2ffff'
+   c.beginPath();c.ellipse(0,0,111+48*(1-pulse),81+44*(1-pulse),0,0,Math.PI*2);c.stroke()
+  }
+  c.restore()
  }
  if(p.diveAt!=null&&!p.route&&!p.hit&&!p.flight)drawDive(c,p,X,Y)
  c.save();c.translate(X+(p.route==="配魂中"?p.end*415:p.route?p.end*105:0),Y+(p.floor===null?0:Math.sin(p.time*42)*.9));c.rotate(p.pitch)
@@ -317,7 +336,7 @@ function paint(p){
   rect(X-52,Y+10,104,4,'#101929');rect(X-52,Y+10,104*clamp(p.immune/p.guard),4,'#91ebff')}
  label(p.endless?clock(p.time):p.practice?'練習依頼':'配魂依頼　'+data[p.id-1][0],1090,48,22)
  const next=p.practice&&p.hints[0],preview=next&&lesson(next[1])&&next[0]-p.u<.95
- let tip=required?'今！　'+tips[required]:preview?'まもなく　'+tips[next[1]]:p.u<0?'まもなく最初の魂':D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ':p.magnet>p.u?'魂寄せ　'+(p.magnet-p.u).toFixed(1)+' 秒':p.strict?'一魂入魂　／　取り逃しで終了':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
+ let tip=required?'今！　'+tips[required]:preview?'まもなく　'+tips[next[1]]:p.u<0?'まもなく最初の魂':D<1220?'上の門は天国　／　下の門は地獄':p.flight?'空中ダッシュ　／　'+(p.cleared?p.cleared+' 個突破！':'無敵'):p.magnet>p.u?'魂寄せ　'+(p.magnet-p.u).toFixed(1)+' 秒'+(p.pulled&&p.time-p.pullAt<1.2?'　遠くの魂 ×'+p.pulled:''):p.strict?'一魂入魂　／　取り逃しで終了':p.id===1&&p.time<3?'タップ・Space でジャンプ　／　↓ で降下':''
  if(tip&&!p.hit&&!returning&&!p.route&&(required||p.h<365)){
   rect(265,78,750,58,required?'#512919fa':'#04091ae0')
   label(tip,640,116,required?27:23,required?'#ffe199':'#fff5dc')

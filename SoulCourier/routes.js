@@ -19,10 +19,30 @@ const routes=[
 const features={
  rain:['落下する鉄菱','赤い矢印は鉄菱の落下地点。着地した鉄菱にも当たり判定があります。魂を目印に、上を跳ぶか足場の下へ抜けよう。'],
  B:['垂れ鎖','赤い鎖に触れると被弾します。棘を跳び越えたら、降下して鎖の下をくぐろう。'],
- M:['魂寄せ','青い渦を取ると、直前に逃した魂も拾い、4.5秒間すべての高さの魂を引き寄せます。障害物には注意。'],
+ M:['魂寄せ','青い渦を取ると、上下に分かれた魂もまとめて回収。4.5秒間は回避に集中しよう。'],
  D:['封印床','紫の印が入った床は、乗ってから降下すると割れます。棘の手前で下へ抜けよう。'],
  T:['鬼火の壁','赤い炎が路面から高く立ち上がります。２段ジャンプで壁の上を越えよう。'],
  P:['狭間の結界','上下の結界に触れると被弾します。中段の足場に着地し、隙間を走り抜けよう。']
+}
+// A single jump meets the arrow on descent. A double jump goes over it.
+// The lower route stays playable at normal speed even if the arrow is missed.
+function dashPass(put,variant){
+ put('thorn',.34)
+ put('dash',.62,145,5.38)
+ put('fire',.87,248,.19)
+ if(variant){
+  put('gap',1.91,0,.84)
+  put('rain',2.33).lead=.22
+  put('thorn',3.50)
+  put('chains',4.08,130,.32)
+ }else{
+  put('thorn',2.01)
+  put('chains',2.59,130,.32)
+  put('gap',3.35,0,.84)
+  put('rain',3.77).lead=.22
+ }
+ put('rain',5.16).lead=.22
+ put('gap',4.98,0,.43)
 }
 function buildRoute(p){
  const lengths={J:1.24,G:1.3,R:1.65,U:2.29,S:3.17,L:1.73,C:2.8,W:2.2,F:3.14,B:3.14,M:3.7,D:2.72,A:4.72,T:3.26,P:3.35,H:2.54,E:3.42,N:3.43,K:3.76,V:4.12}
@@ -147,6 +167,7 @@ function buildRoute(p){
  orb(q+.75,150,500);orb(q+1.08,150);drop(q+1.19,150);fall(q+1.68,150,true);orb(q+1.62);break}
  // Two-stage descent from a sealed upper floor.
  case 'V':{
+ if(!count)item('M',.5,182).multi=true // before the climb and two drops
  arc(0,0,.52);spikes();ledge(.3,150,1.08);orb(.77,150)
  let q=.98+.19*v
  pit(.67,.84);pit(1.67,.61);arc(q,150,.5);item('seal',q+.36,300,1.93);orb(q+.76,300,rich);orb(q+1,300)
@@ -181,13 +202,13 @@ function buildRoute(p){
  if(count%2===1){arc(1.92);fall(2.34);orb(2.98)}
  else {arc(1.84);pit(2.07);row(2.93,len-.2)}
  break}
- case 'M':arc();item('M',.4,190)
+ case 'M':arc();spikes(.34);item('M',.5,182)
  for(let j=0;j<14;j++)orb(1+j*.172,150+145*Math.sin(j*1.23),j===9?rich:100)
- if(count%2){actAt(1.3);pit(1.53);actAt(2.49);fall(2.91)}else{actAt(1.37);actAt(1.77,-1);spikes(1.67);item('air',2.26,127);actAt(2.68);pit(2.89)}
+ if(count%2){actAt(1.3);pit(1.53);actAt(2.49);fall(2.91)}else{actAt(1.37);actAt(1.77,-1);spikes(1.67);item('chains',2.26,130,.19);actAt(2.68);pit(2.89)}
  row(3.54,len-.16);break
- case 'A':item('dash',.4,175,5.6);actAt();p.T+=2.85;len+=2.85
+ case 'A':dashPass(item,(rank+count)%2);actAt();p.T+=2.85;len+=2.85
  for(let j=0;j<32;j++)orb(.58+j*.158,[0,150,300,150][j%4],j===22?rich:100)
- pit(1.35);item('air',2.45,146);spikes(3.5);pit(4.53);row(6.34,len-.23);break
+ row(6.34,len-.23);break
  case 'T':{
  let second=.34+.1*v
  arc(0,0,.33);arc(second,185,.79)

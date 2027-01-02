@@ -15,6 +15,21 @@ function spaceGuide(p){
   const donor=marks.reduce((x,y)=>x.bonus>y.bonus?x:y)
   donor.bonus-=100;m.bonus=0
  }
+ // Redistribute existing points inside the power-up section, keeping each maximum.
+ for(const power of p.items){
+  if(power.type!=='dash'&&power.type!=='M')continue
+  const dash=power.type==='dash',a=power.u-(dash ? .62 : .5)
+  const pool=marks.filter(m=>m.u>=a-.02&&m.u<=a+(dash?6.2:3.55))
+  const positions=dash?[[1.7,0],[2.08,188],[3.14,0],[3.53,188],[4.76,0],[4.93,118]]
+    :power.multi?[[1.62,90],[1.81,90],[2.64,350],[2.82,350]]
+    :[[1.37,330],[1.55,330],[2.65,320],[2.83,320]]
+  for(const [t,h] of positions){
+   const donor=pool.reduce((x,y)=>x.bonus>y.bonus?x:y)
+   if(donor.bonus<100)break
+   donor.bonus-=100
+   marks.push({type:'soul',u:a+t,h,len:0,value:100,bonus:0,remote:!dash})
+  }
+ }
  p.items=p.items.filter(o=>o.type!=='soul').concat(marks).sort((x,y)=>x.u-y.u)
  return p
 }
@@ -56,7 +71,12 @@ function buildEndless(p){
    case 'gap':put('gap',.22,0,.44);break
    case 'rain':put('rain',.43).lead=.22;break
    case 'weak':put('thorn',.43);put('weak',.34,150,1.48);land(.64,150);end=1.8;break
-   case 'magnet':put('M',.4,186);put('gap',.22,0,.43);land(.875);jump(1.36);put('thorn',1.79);end=2.235;break
+   case 'magnet':
+    put('M',.5,182);put('thorn',.34);land(.875)
+    jump(1.36);put('thorn',1.67);jump(1.77,187,-1);put('chains',2.25,130,.28)
+    jump(2.86);put('gap',3.08,0,.44);put('rain',3.29).lead=.22
+    for(const t of [1.36,1.54,2.85,3.03])put('soul',t,330,0,100).remote=true
+    end=3.735;break
    case 'chains':put('thorn',.31);jump(.41,186,-1);put('chains',.91,130,.55);end=.72;break
    case 'seal':put('seal',.34,150,1.94);land(.64,150);jump(1.22,150,-1);put('thorn',1.91,150);end=1.49;break
    case 'wide':case 'fire':case 'high':
@@ -67,7 +87,10 @@ function buildEndless(p){
     if(pattern==='high'){put('deck',1.03,150,1.1);land(1.29,150);jump(1.72,150,-1);put('air',2.3,128);end=1.99}
     break
    case 'slit':put('deck',.35,150,2);put('slit',.83,150,.8);land(.64,150);jump(1.96,150,-1);end=2.23;break
-   case 'dash':put('dash',.4,175,5.6);put('gap',1.35,0,.44);put('air',2.45,146);put('thorn',3.5);put('gap',4.53,0,.46);end=6;break
+   case 'dash':
+    dashPass(put,Math.random()<.5)
+    for(const t of [1.7,3.14,4.76]){cue(t,0,100);cue(t+.36,184,100)}
+    end=6;break
    case 'pair':case 'storm':
     put('thorn',.42);jump(1.08)
     if(pattern==='storm')put('rain',1.5).lead=.22
@@ -179,6 +202,7 @@ function recoverPoint(p){
  p.safeDistance=Math.max(0,p.distance-(p.u-target)*p.speed())
 }
 function collect(p,o){
+ if(o.remote&&p.magnet>p.u){p.pulled=(p.pulled||0)+1;p.pullAt=p.time}
  o.got=true;o.at=p.time;p.score+=o.value+(o.bonus||0);p.max=Math.max(p.max,++p.combo)
  if([10,30,50,100].includes(p.combo))p.pulse=.3
 }
@@ -224,6 +248,9 @@ function tick(p){
  if(o.type==='chains'&&p.h+(p.diving?76:100)>o.h||o.type==='fire'&&p.h<o.h||
     o.type==='slit'&&(p.h<135||p.h>190))barrier=true
  }
+ if(p.flight&&o.u>prev&&o.u<=p.u&&hazards.has(o.type)){
+  p.cleared++;p.breakAt=p.time
+ }
  if(Math.abs(d)*speed<90)near.push(o)
  }
  if(p.bridge&&(p.u<p.bridge.u||p.u>p.bridge.u+p.bridge.len))p.bridge=null
@@ -256,13 +283,13 @@ function tick(p){
  for(let o of near){
  let dx=(o.u-p.u)*speed
  if(o.type==='M'&&!o.got&&Math.abs(dx)<45&&Math.abs(o.h-p.h)<87){
- o.got=true;sfx(12)
+ o.got=true;p.pulled=0;sfx(12)
  p.magnet=p.u+4.5
  // Pull in recently missed souls as well as the next group.
  for(const item of p.items)if(item.type==='soul'&&!item.got&&item.u<p.u&&item.u>=p.u-.85)collect(p,item)
  }
  if(o.type==='dash'&&!o.got&&Math.abs(dx)<50&&Math.abs(o.h-p.h)<90){
- o.got=true;p.diveAt=null;p.flight=o.u+o.len;p.magnet=Math.max(p.magnet||0,p.flight+2);p.v=0;p.diving=false;p.floor=null;sfx(18)
+ o.got=true;p.cleared=0;p.diveAt=null;p.flight=o.u+o.len;p.magnet=Math.max(p.magnet||0,p.flight+2);p.v=0;p.diving=false;p.floor=null;sfx(18)
  }
  if(o.type==='soul'&&!o.got&&((p.magnet>p.u&&Math.abs(dx)<75)||(p.flight&&dx<=36&&dx>=-45)||(Math.abs(dx)<42&&Math.abs(p.h-o.h)<(o.h===450?52:78)))){
  collect(p,o)
