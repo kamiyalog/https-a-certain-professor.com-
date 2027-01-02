@@ -62,7 +62,7 @@ function endlessMenu(){
 }
 function home(){
  showScene('home',topHTML,topCSS);ctx=surface(main.querySelector('canvas'))
- let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.13</p>',[['戻る',closePanel]],closePanel)]
+ let actions=[()=>db.intro?board():intro(),endlessMenu,settings,dump,()=>$('load').click(),()=>panel('配魂人','<p>配送する。ただそれだけ。</p><div class="credits"><div>CV</div><dl><dt>配魂人</dt><dd>氷上 あゆむ</dd><dt>死神くん</dt><dd>佐倉亮</dd></dl><div>制作</div>高無メイ</div><p class=caption>本作はフィクションです。<br>v0.6.14</p>',[['戻る',closePanel]],closePanel)]
  '通常配魂 エンドレス配魂 オプション データ書き出し データ読み込み クレジット'.split(' ').forEach((n,i)=>{let b=document.createElement('button');b.textContent=i===1&&!db.records[12]?n+'　🔒':n;b.onpointerenter=b.onfocus=()=>select(i);b.onclick=()=>{sfx(1);actions[i]()};main.querySelector('nav').append(b)});select(0)
 }
 function ssStatus(){
@@ -80,7 +80,7 @@ function board(){
  const report=document.createElement('button')
  report.className='ledger'
  report.textContent=ssStatus()+'　｜　成績と配魂のしくみ'
- report.onclick=()=>panel('配魂の記録','<div class="modes"><b>'+ssStatus()+'　／　最高点合計 '+fmt(totalScore())+'</b><p>道に散った魂を拾い、依頼人を門まで送ろう。集めた魂の点数が SCORE になり、満点で SS。ノーミスで満点なら PERFECT も表示されます。</p><p>No.01〜12 は門によって結末の絵と台詞が変わります。配魂先は直近の記録、評価と SCORE は最高記録を残します。門の選択で点数は変わりません。</p><p>最初の12件をすべて終え、最高評価の合計が48 P 以上になると最後の依頼が届きます。全 SS は達成記録です。</p></div>',[['戻る',closePanel]],closePanel)
+ report.onclick=()=>panel('配魂の記録','<div class="modes"><b>'+ssStatus()+'　／　最高点合計 '+fmt(totalScore())+'</b><p>道に散った魂を拾い、依頼人を門まで送ろう。集めた魂の点数が SCORE になります。ミスすると、その時点の SCORE が10％減ります。</p><p><b>SS</b>　得点率97％以上・ノーミス<br><b>S</b>　得点率90％以上・ミス2回以内<br>満点ノーミスの SS には ✦ PERFECT が付きます。</p><p>No.01〜12 は門によって結末の絵と台詞が変わります。配魂先は直近の記録、評価と SCORE は最高記録を残します。門の選択で点数は変わりません。</p><p>最初の12件をすべて終え、最高評価の合計が48 P 以上になると最後の依頼が届きます。全 SS は達成記録です。</p></div>',[['戻る',closePanel]],closePanel)
  $('hint').after(report)
 }
 const ghost='<img class=ghost src="images/guide/reaper.png">'
@@ -143,6 +143,17 @@ document.onvisibilitychange=()=>{if(document.hidden){music.pause();if(mode==='ru
 const endings=['安らかに眠ってね…','絶対許さない。','ずっと、一緒だよ。']
 const fmt=x=>x.toLocaleString('en-US'),clock=t=>Math.floor(t/60)+'分'+String(Math.floor(t%60)).padStart(2,'0')+'秒'
 function post(s){window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent(s+'\n#配魂人　#WEBブラウザゲーム\nhttps://note.com/mei_takanashi/n/n2be9d79c3a0b'),'_blank','noopener')}
+// Compare exact points. Only truncate percentages for display.
+function gradeRun(run){
+ const {score,total,misses}=run
+ if(misses===0&&score*100>=total*97)return 6
+ if(misses<=2&&score*100>=total*90)return 5
+ return clamp(Math.floor(6*score/total),1,4)
+}
+function runStats(run){
+ const rate=Math.floor(run.score*1000/run.total)/10
+ return '<div class="history"><span>得点率　'+rate.toFixed(1)+'%</span><span>ミス　'+run.misses+'回</span></div>'
+}
 function result(){
  locked=true;engine.pause();$('pause').hidden=true
  let i=p.id-1,dest=p.route,j=dest==='天国'?0:dest==='地獄'?1:2
@@ -151,8 +162,9 @@ function result(){
  let fresh=p.score>previous;db[field]=Math.max(p.score,previous);save();sfx(fresh?23:22)
  panel(p.strict?'一魂入魂':'エンドレス配魂',(p.missed?'<p>魂を取り逃しました</p>':'')+'<div class=score>'+(fresh?'NEW RECORD<br>':'')+'SCORE　'+fmt(p.score)+'</div><p>最高 SCORE　'+fmt(db[field])+'<br>最大コンボ　'+p.max+'<br>走行時間　'+clock(p.time)+'</p>',[['X ポスト',()=>post((p.strict?'一魂入魂　':'')+'SCORE：'+p.score+'達成！')],['リトライ',()=>begin(0,p.strict)],['タイトルへ',home]],home);return
  }
- let pt=Math.max(1,Math.floor(6*p.score/p.total)),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
- let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'
+ const perfect=p.score===p.total&&p.misses===0
+ let pt=gradeRun(p),old=db.records[i],prior=old?.course===5?old.score:0,fresh=!old||p.score>prior,best=Math.max(old?.pt||0,pt)
+ let score='<div class=score>SCORE　'+fmt(p.score)+'　'+grades[pt]+'</div>'+runStats(p)+(perfect?'<div class=verdict>✦ PERFECT</div>':'')
  if(p.practice){
  panel('練習配魂　'+dest,ghost+'<p>'+(j?'「……お前、初対面の相手をよく地獄に送れるな」':'「……眩し。やっぱここ苦手だわ」')+'</p>'+score,[['次へ',()=>panel('練習完了','<p>今回の評価は '+grades[pt]+'（'+pt+' P 相当）。通常配魂では各依頼の最高評価の合計で、新しい依頼が届きます。練習の得点は記録に含みません。</p><p>「ま、こんな感じだ。あとは勝手にやってくれ」</p>',[['掲示板へ',board]],board)]])
  return
@@ -161,10 +173,11 @@ function result(){
  db.records[i]={score:Math.max(p.score,prior),pt:best,route:dest,course:5,previousScore:old?.course===5?old.previousScore:old?.score};save()
  const after=progress(),gain=after.p-before.p
  const unlocked=p.cat&&!old?'エンドレス配魂の2モードを解放しました':after.extra&&!before.extra?'最後の依頼が届きました':before.p<30&&after.p>=30?'依頼 09〜12 を解放しました':before.p<12&&after.p>=12?'依頼 05〜08 を解放しました':''
- const record=!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':'配魂完了'
+ const record=!old?'初回配魂':old.course!==5?'新コース初回':fresh?'NEW RECORD':pt>old.pt?'最高評価更新':'配魂完了'
  score=`<div class="receipt">
- <div class="verdict ${record==='NEW RECORD'?'updated':''}">${record}${pt===6&&!p.misses?'　✦ PERFECT':''}</div>
+ <div class="verdict ${record==='NEW RECORD'?'updated':''}">${record}${perfect?'　✦ PERFECT':''}</div>
  <div class="tally"><span>SCORE</span><strong>${fmt(p.score)}</strong><b>${grades[pt]}</b></div>
+ ${runStats(p)}
  <div class="history"><span>最高 SCORE　${fmt(db.records[i].score)}</span><span>最高評価　${grades[best]}</span></div>
  ${p.cat?'<div class="history"><span>全13件の最高点合計　'+fmt(totalScore())+'</span><span>'+ssStatus()+'</span></div>':`<div class="history"><span>合計　${after.p} P</span><span>${gain?'＋'+gain+' P 獲得':'ポイント変動なし'}</span></div>`}
  ${unlocked?'<div class="arrival">'+unlocked+'</div>':''}</div>`
