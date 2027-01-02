@@ -1,7 +1,7 @@
 'use strict'
 // Keep the logical 1280 x 720 stage and fixed 120 Hz simulation independent of pixels.
 const handheld = matchMedia('(pointer:coarse), (hover:none) and (any-pointer:coarse)').matches
-let pixels=handheld?896:1280, sampleTime=0, frameCount=0, slowFrames=0, rate=0, worst=0, maxDelay=0
+let pixels=handheld?896:1280, sampleTime=0, frameCount=0, slowFrames=0
 function surface(canvas){
  if(handheld){canvas.width=pixels;canvas.height=pixels*9/16}
  const g=canvas.getContext('2d',{alpha:false})
@@ -10,18 +10,14 @@ function surface(canvas){
 }
 function sampleFrame(delta){
  if(!handheld||delta<=0)return
- sampleTime+=delta;frameCount++;maxDelay=Math.max(maxDelay,delta)
+ sampleTime+=delta;frameCount++
  if(delta>41)slowFrames++
  if(sampleTime<1500)return
- rate=Math.round(frameCount*1000/sampleTime);worst=Math.round(maxDelay)
- if(pixels>640 && (rate<27 || slowFrames>frameCount*.18)){
+ if(pixels>640 && (frameCount*1000<26.5*sampleTime || slowFrames>frameCount*.18)){
   pixels=pixels===896?768:640
   ctx=surface($('road'))
  }
- frameCount=slowFrames=sampleTime=maxDelay=0
-}
-function stats(){
- return handheld&&rate?'<small>直近の描画　'+rate+' fps　最長間隔 '+worst+' ms　'+pixels+'×'+pixels*9/16+'</small>':''
+ frameCount=slowFrames=sampleTime=0
 }
 // Reduce source sizes once, keeping all sprite source coordinates in the original units.
 function shrink(im,w,h){
